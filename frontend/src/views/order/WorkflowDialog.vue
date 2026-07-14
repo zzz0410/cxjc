@@ -55,8 +55,11 @@
       <template v-else-if="type === 'file'">
         <el-form-item label="业务类型"><el-input v-model="form.bizType" /></el-form-item>
         <el-form-item label="文件类型"><el-input v-model="form.fileType" /></el-form-item>
-        <el-form-item label="文件名"><el-input v-model="form.originalName" /></el-form-item>
-        <el-form-item label="存储路径"><el-input v-model="form.storagePath" /></el-form-item>
+        <el-form-item label="选择文件">
+          <el-upload :auto-upload="false" :limit="1" :on-change="onFileChange" :on-remove="onFileRemove">
+            <el-button>选择文件</el-button>
+          </el-upload>
+        </el-form-item>
       </template>
       <el-form-item label="备注" v-if="['inbound', 'shipping', 'fee'].includes(type)">
         <el-input v-model="form.remark" type="textarea" />
@@ -72,11 +75,13 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { addCommunication, addException, addFee, addFileMeta, addInbound, addInspection, addInstruction, addShipping } from '@/api/order'
+import { addCommunication, addException, addFee, addInbound, addInspection, addInstruction, addShipping, uploadOrderFile } from '@/api/order'
+import type { UploadFile } from 'element-plus'
 
 const props = defineProps<{ modelValue: boolean; type: string; orderId: number | null }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean]; saved: [] }>()
 const saving = ref(false)
+const selectedFile = ref<File | null>(null)
 const form = reactive<Record<string, any>>({})
 const titleMap: Record<string, string> = {
   inbound: '入库登记',
@@ -94,6 +99,7 @@ watch(
   () => [props.modelValue, props.type],
   () => {
     Object.keys(form).forEach((key) => delete form[key])
+    selectedFile.value = null
     Object.assign(form, defaults(props.type))
   },
   { immediate: true }
@@ -105,25 +111,44 @@ function defaults(type: string) {
   if (type === 'instruction') return { ...common, instructionType: '检测要求', executorRole: '我方客服', status: '待处理' }
   if (type === 'exception') return { ...common, exceptionType: '客户资料缺失', level: '一般', status: '待确认' }
   if (type === 'communication') return { ...common, sourceRole: '我方客服' }
-  if (type === 'file') return { ...common, bizType: '单据', fileType: '其他附件', storagePath: '/pending' }
+  if (type === 'file') return { ...common, bizType: '单据', fileType: '其他附件' }
   return common
+}
+
+function onFileChange(uploadFile: UploadFile) {
+  selectedFile.value = uploadFile.raw || null
+}
+
+function onFileRemove() {
+  selectedFile.value = null
 }
 
 async function save() {
   if (!props.orderId) return
   saving.value = true
   try {
-    const handlers: Record<string, Function> = {
+    if (props.type === 'file') {
+      if (!selectedFile.value) {
+        ElMessage.error('请选择要上传的文件')
+        return
+      }
+      await uploadOrderFile(props.orderId, {
+        bizType: form.bizType,
+        fileType: form.fileType,
+        file: selectedFile.value
+      })
+    } else {
+      const handlers: Record<string, Function> = {
       inbound: addInbound,
       inspection: addInspection,
       shipping: addShipping,
       fee: addFee,
       instruction: addInstruction,
       exception: addException,
-      communication: addCommunication,
-      file: addFileMeta
+      communication: addCommunication
+      }
+      await handlers[props.type](props.orderId, form)
     }
-    await handlers[props.type](props.orderId, form)
     ElMessage.success('保存成功')
     emit('update:modelValue', false)
     emit('saved')

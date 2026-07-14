@@ -20,6 +20,7 @@
         <div>正式业务工作台</div>
         <div class="user">
           <span>{{ userName }}</span>
+          <el-tag size="small">{{ roleName }}</el-tag>
           <el-button size="small" @click="logout">退出</el-button>
         </div>
       </el-header>
@@ -37,10 +38,13 @@ import { Tickets } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userName = computed(() => localStorage.getItem('cxjc_user_name') || '我方客服')
+const roleName = computed(() => localStorage.getItem('cxjc_role_name') || localStorage.getItem('cxjc_role_code') || '未识别角色')
 
 function logout() {
   localStorage.removeItem('cxjc_token')
   localStorage.removeItem('cxjc_user_name')
+  localStorage.removeItem('cxjc_role_code')
+  localStorage.removeItem('cxjc_role_name')
   router.push('/login')
 }
 </script>

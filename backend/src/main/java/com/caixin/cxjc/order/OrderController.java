@@ -3,6 +3,8 @@ package com.caixin.cxjc.order;
 import com.caixin.cxjc.common.ApiResponse;
 import com.caixin.cxjc.common.PageResult;
 import jakarta.validation.constraints.Min;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +27,7 @@ public class OrderController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN','SERVICE','HUATONG','INSPECTION')")
     public ApiResponse<PageResult<Map<String, Object>>> list(
         @RequestParam(defaultValue = "") String keyword,
         @RequestParam(defaultValue = "") String status,
@@ -36,33 +39,45 @@ public class OrderController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
     public ApiResponse<Map<String, Object>> create(@RequestBody Map<String, Object> body) {
         return ApiResponse.ok(orderService.create(body));
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','SERVICE','HUATONG','INSPECTION')")
     public ApiResponse<Map<String, Object>> detail(@PathVariable long id) {
         return ApiResponse.ok(orderService.detail(id));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
     public ApiResponse<Map<String, Object>> update(@PathVariable long id, @RequestBody Map<String, Object> body) {
         return ApiResponse.ok(orderService.update(id, body));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
     public ApiResponse<Void> delete(@PathVariable long id) {
         orderService.delete(id);
         return ApiResponse.ok(null);
     }
 
     @PostMapping("/{id}/lock")
+    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
     public ApiResponse<Map<String, Object>> lock(@PathVariable long id) {
         return ApiResponse.ok(orderService.setShippingLocked(id, true));
     }
 
     @PostMapping("/{id}/unlock")
+    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
     public ApiResponse<Map<String, Object>> unlock(@PathVariable long id) {
         return ApiResponse.ok(orderService.setShippingLocked(id, false));
+    }
+
+    @GetMapping("/{id}/export")
+    @PreAuthorize("hasAnyRole('ADMIN','SERVICE','HUATONG','INSPECTION')")
+    public void export(@PathVariable long id, HttpServletResponse response) {
+        orderService.exportOrder(id, response);
     }
 }

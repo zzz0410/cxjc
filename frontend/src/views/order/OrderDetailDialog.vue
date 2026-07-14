@@ -7,11 +7,11 @@
           <span class="muted"> / {{ order?.warehouse_no }}</span>
         </div>
         <div class="actions">
-          <el-button size="small" @click="openAction('inbound')">入库登记</el-button>
-          <el-button size="small" @click="openAction('inspection')">检测结果</el-button>
-          <el-button size="small" @click="openAction('shipping')">发货登记</el-button>
-          <el-button size="small" @click="openAction('instruction')">客户指令</el-button>
-          <el-button size="small" type="warning" @click="openAction('exception')">异常</el-button>
+          <el-button v-if="canService" size="small" @click="openAction('inbound')">入库登记</el-button>
+          <el-button v-if="canService || canInspection" size="small" @click="openAction('inspection')">检测结果</el-button>
+          <el-button v-if="canService" size="small" @click="openAction('shipping')">发货登记</el-button>
+          <el-button v-if="canService" size="small" @click="openAction('instruction')">客户指令</el-button>
+          <el-button v-if="canService" size="small" type="warning" @click="openAction('exception')">异常</el-button>
         </div>
       </div>
     </template>
@@ -34,7 +34,7 @@
       <el-tab-pane label="检测" name="inspection"><RecordTable :rows="detail?.inspections" /></el-tab-pane>
       <el-tab-pane label="发货" name="shipping"><RecordTable :rows="detail?.shippings" /></el-tab-pane>
       <el-tab-pane label="费用" name="fee">
-        <el-button class="tab-action" size="small" @click="openAction('fee')">新增费用</el-button>
+        <el-button v-if="canService" class="tab-action" size="small" @click="openAction('fee')">新增费用</el-button>
         <RecordTable :rows="detail?.fees" />
       </el-tab-pane>
       <el-tab-pane label="客户指令" name="instruction"><RecordTable :rows="detail?.instructions" /></el-tab-pane>
@@ -44,7 +44,7 @@
         <RecordTable :rows="detail?.communications" />
       </el-tab-pane>
       <el-tab-pane label="文件档案" name="file">
-        <el-button class="tab-action" size="small" @click="openAction('file')">新增文件记录</el-button>
+        <el-button v-if="canService || canInspection" class="tab-action" size="small" @click="openAction('file')">上传文件</el-button>
         <RecordTable :rows="detail?.files" />
       </el-tab-pane>
       <el-tab-pane label="操作日志" name="log"><RecordTable :rows="detail?.logs" /></el-tab-pane>
@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { computed, defineComponent, h, ref, watch } from 'vue'
-import { getOrderDetail } from '@/api/order'
+import { downloadFile, getOrderDetail } from '@/api/order'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ modelValue: boolean; orderId: number | null }>()
@@ -66,6 +66,9 @@ const detail = ref<any | null>(null)
 const workflowVisible = ref(false)
 const workflowType = ref('inbound')
 const order = computed(() => detail.value?.order)
+const roleCode = computed(() => localStorage.getItem('cxjc_role_code') || '')
+const canService = computed(() => ['ADMIN', 'SERVICE'].includes(roleCode.value))
+const canInspection = computed(() => roleCode.value === 'INSPECTION')
 
 watch(
   () => [props.modelValue, props.orderId],
@@ -106,7 +109,18 @@ const RecordTable = defineComponent({
       if (!rows.length) return h('el-empty', { description: '暂无记录' })
       const keys = Object.keys(rows[0]).filter((key) => !['deleted'].includes(key))
       return h('el-table', { data: rows, border: true, height: 420 }, () =>
-        keys.map((key) => h('el-table-column', { prop: key, label: key, minWidth: 130, showOverflowTooltip: true }))
+        keys.map((key) => {
+          if (key === 'original_name') {
+            return h('el-table-column', { prop: key, label: key, minWidth: 180 }, {
+              default: ({ row }: any) => h('el-button', {
+                text: true,
+                type: 'primary',
+                onClick: () => downloadFile(row.id, row.original_name)
+              }, () => row.original_name)
+            })
+          }
+          return h('el-table-column', { prop: key, label: key, minWidth: 130, showOverflowTooltip: true })
+        })
       )
     }
   }

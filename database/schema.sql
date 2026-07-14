@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS sys_user (
   real_name VARCHAR(64) NOT NULL,
   role_code VARCHAR(32) NOT NULL,
   enabled TINYINT NOT NULL DEFAULT 1,
+  last_login_at TIMESTAMP NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -151,6 +152,44 @@ CREATE TABLE IF NOT EXISTS biz_operation_log (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS sys_login_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(64) NOT NULL,
+  success TINYINT NOT NULL DEFAULT 0,
+  message VARCHAR(255),
+  login_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP PROCEDURE IF EXISTS add_column_if_not_exists;
+
+DELIMITER $$
+
+CREATE PROCEDURE add_column_if_not_exists(
+  IN p_table_name VARCHAR(64),
+  IN p_column_name VARCHAR(64),
+  IN p_column_definition VARCHAR(500)
+)
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE()
+      AND table_name = p_table_name
+      AND column_name = p_column_name
+  ) THEN
+    SET @sql_text = CONCAT('ALTER TABLE `', p_table_name, '` ADD COLUMN `', p_column_name, '` ', p_column_definition);
+    PREPARE stmt FROM @sql_text;
+    EXECUTE stmt;
+    DEALLOCATE PREPARE stmt;
+  END IF;
+END$$
+
+DELIMITER ;
+
+CALL add_column_if_not_exists('sys_user', 'last_login_at', 'TIMESTAMP NULL');
+
+DROP PROCEDURE IF EXISTS add_column_if_not_exists;
+
 DROP PROCEDURE IF EXISTS add_index_if_not_exists;
 
 DELIMITER $$
@@ -187,5 +226,7 @@ CALL add_index_if_not_exists('biz_instruction', 'idx_instruction_order', '`order
 CALL add_index_if_not_exists('biz_exception_task', 'idx_exception_order', '`order_id`');
 CALL add_index_if_not_exists('biz_communication', 'idx_communication_order', '`order_id`');
 CALL add_index_if_not_exists('biz_file', 'idx_file_order', '`order_id`');
+CALL add_index_if_not_exists('sys_login_log', 'idx_login_username', '`username`');
+CALL add_index_if_not_exists('sys_login_log', 'idx_login_at', '`login_at`');
 
 DROP PROCEDURE IF EXISTS add_index_if_not_exists;

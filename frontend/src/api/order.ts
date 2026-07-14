@@ -1,4 +1,5 @@
 import request from '@/utils/request'
+import axios from 'axios'
 
 export interface OrderQuery {
   keyword?: string
@@ -85,4 +86,51 @@ export function addCommunication(id: number, data: Record<string, unknown>) {
 
 export function addFileMeta(id: number, data: Record<string, unknown>) {
   return request.post(`/orders/${id}/files`, data)
+}
+
+export async function exportOrder(id: number) {
+  const response = await axios.get(`/api/orders/${id}/export`, {
+    responseType: 'blob',
+    headers: authHeaders()
+  })
+  const disposition = response.headers['content-disposition'] || ''
+  const matched = disposition.match(/filename\*=UTF-8''([^;]+)/)
+  const fileName = matched ? decodeURIComponent(matched[1]) : `order-${id}.csv`
+  downloadBlob(response.data, fileName)
+}
+
+export async function uploadOrderFile(id: number, data: { bizType: string; fileType: string; file: File }) {
+  const form = new FormData()
+  form.append('orderId', String(id))
+  form.append('bizType', data.bizType)
+  form.append('fileType', data.fileType)
+  form.append('file', data.file)
+  const response = await request.post('/files/upload', form, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+  return response
+}
+
+export async function downloadFile(id: number, name = `file-${id}`) {
+  const response = await axios.get(`/api/files/${id}/download`, {
+    responseType: 'blob',
+    headers: authHeaders()
+  })
+  downloadBlob(response.data, name)
+}
+
+function authHeaders() {
+  const token = localStorage.getItem('cxjc_token')
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+function downloadBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }

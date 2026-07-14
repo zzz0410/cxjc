@@ -36,6 +36,8 @@ async function submit() {
     const data: any = await loginApi(form)
     localStorage.setItem('cxjc_token', data.token)
     localStorage.setItem('cxjc_user_name', data.user.real_name || data.user.REAL_NAME || form.username)
+    localStorage.setItem('cxjc_role_code', data.user.role_code || data.user.ROLE_CODE || '')
+    localStorage.setItem('cxjc_role_name', data.user.role_name || '')
     router.push('/orders')
   } finally {
     loading.value = false

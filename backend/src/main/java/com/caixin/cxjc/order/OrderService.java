@@ -1,12 +1,17 @@
 package com.caixin.cxjc.order;
 
 import com.caixin.cxjc.common.PageResult;
+import com.caixin.cxjc.security.CurrentUserHolder;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
@@ -127,13 +132,13 @@ public class OrderService {
     @Transactional
     public void delete(long id) {
         jdbcTemplate.update("update biz_order set deleted = 1, updated_at = ? where id = ?", Timestamp.valueOf(LocalDateTime.now()), id);
-        log(id, "删除订单", "软删除订单", "service");
+        log(id, "删除订单", "软删除订单", CurrentUserHolder.username());
     }
 
     @Transactional
     public Map<String, Object> setShippingLocked(long id, boolean locked) {
         jdbcTemplate.update("update biz_order set shipping_locked = ?, updated_at = ? where id = ?", locked ? 1 : 0, Timestamp.valueOf(LocalDateTime.now()), id);
-        log(id, locked ? "标记等通知发货" : "解除等通知发货", "", "service");
+        log(id, locked ? "标记等通知发货" : "解除等通知发货", "", CurrentUserHolder.username());
         return detail(id);
     }
 
@@ -303,6 +308,34 @@ public class OrderService {
         return row(table, id);
     }
 
+    public void exportOrder(long id, HttpServletResponse response) {
+        Map<String, Object> detail = detail(id);
+        Map<String, Object> order = cast(detail.get("order"));
+        String fileName = "order-" + order.get("order_no") + ".csv";
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType("text/csv;charset=UTF-8");
+        response.setHeader(
+            "Content-Disposition",
+            "attachment; filename*=UTF-8''" + URLEncoder.encode(fileName, StandardCharsets.UTF_8)
+        );
+        try {
+            StringBuilder csv = new StringBuilder();
+            csv.append('\uFEFF');
+            appendSection(csv, "订单基础信息", List.of(order));
+            appendSection(csv, "入库记录", castList(detail.get("inbounds")));
+            appendSection(csv, "检测记录", castList(detail.get("inspections")));
+            appendSection(csv, "发货记录", castList(detail.get("shippings")));
+            appendSection(csv, "费用记录", castList(detail.get("fees")));
+            appendSection(csv, "客户指令", castList(detail.get("instructions")));
+            appendSection(csv, "异常闭环", castList(detail.get("exceptions")));
+            appendSection(csv, "沟通记录", castList(detail.get("communications")));
+            response.getWriter().write(csv.toString());
+            log(id, "导出订单单据", fileName, CurrentUserHolder.username());
+        } catch (IOException exception) {
+            throw new IllegalStateException("导出订单失败", exception);
+        }
+    }
+
     public List<Map<String, Object>> children(String table, long orderId) {
         return jdbcTemplate.queryForList("select * from " + table + " where order_id = ? order by id desc", orderId);
     }
@@ -360,6 +393,38 @@ public class OrderService {
         );
     }
 
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> cast(Object value) {
+        return (Map<String, Object>) value;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> castList(Object value) {
+        return (List<Map<String, Object>>) value;
+    }
+
+    private void appendSection(StringBuilder csv, String title, List<Map<String, Object>> rows) {
+        csv.append("\n").append(escapeCsv(title)).append("\n");
+        if (rows == null || rows.isEmpty()) {
+            csv.append("暂无记录\n");
+            return;
+        }
+        List<String> headers = new ArrayList<>(rows.get(0).keySet());
+        csv.append(String.join(",", headers.stream().map(this::escapeCsv).toList())).append("\n");
+        for (Map<String, Object> row : rows) {
+            List<String> values = headers.stream().map(header -> escapeCsv(row.get(header))).toList();
+            csv.append(String.join(",", values)).append("\n");
+        }
+    }
+
+    private String escapeCsv(Object value) {
+        String text = value == null ? "" : String.valueOf(value);
+        if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
+            return "\"" + text.replace("\"", "\"\"") + "\"";
+        }
+        return text;
+    }
+
     private String text(Map<String, Object> body, String key) {
         Object value = body.get(key);
         return value == null ? "" : value.toString().trim();
@@ -392,6 +457,6 @@ public class OrderService {
     }
 
     private String operator(Map<String, Object> body) {
-        return defaultText(body, "operator", "service");
+        return CurrentUserHolder.username();
     }
 }

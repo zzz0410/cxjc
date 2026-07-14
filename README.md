@@ -16,6 +16,9 @@ cxjc/
 ## 第一版功能范围
 
 - 登录
+- JWT 鉴权
+- BCrypt 密码加密，兼容旧明文密码自动升级
+- 按角色控制接口权限
 - 订单列表、查询、新建、编辑、删除
 - 订单详情弹窗
 - 入库登记
@@ -26,15 +29,24 @@ cxjc/
 - 异常登记和闭环数据
 - 沟通记录
 - 文件档案元数据
+- 文件上传 / 下载
+- 订单 CSV 导出
 - 操作日志
+- 登录日志
+- 健康检查接口
 
 ## 后端启动
 
-默认使用本地 H2 文件数据库，便于开发调试。
+后端默认连接 MySQL 数据库 `cxjc`。启动前请先确认已经执行：
+
+```text
+database/schema.sql
+database/data.sql
+```
 
 ```powershell
 cd backend
-mvn spring-boot:run
+mvn -s maven-settings.xml spring-boot:run
 ```
 
 接口地址：
@@ -43,23 +55,15 @@ mvn spring-boot:run
 http://localhost:8080/api
 ```
 
-H2 控制台：
+健康检查：
 
 ```text
-http://localhost:8080/h2-console
+http://localhost:8080/actuator/health
 ```
 
-连接信息：
+## MySQL 配置
 
-```text
-JDBC URL: jdbc:h2:file:./data/cxjc;MODE=MySQL;DATABASE_TO_UPPER=false
-User: sa
-Password: 空
-```
-
-## MySQL 部署
-
-正式环境建议使用 MySQL。先创建数据库：
+数据库：
 
 ```sql
 CREATE DATABASE cxjc DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -72,17 +76,28 @@ database/schema.sql
 database/data.sql
 ```
 
-启动后端时使用 mysql profile：
-
-```powershell
-cd backend
-mvn spring-boot:run -Dspring-boot.run.profiles=mysql
-```
-
 MySQL 连接配置在：
 
 ```text
 backend/src/main/resources/application.yml
+```
+
+默认连接信息：
+
+```text
+Host: localhost
+Port: 3306
+Database: cxjc
+Username: root
+Password: root
+```
+
+如果你的 MySQL 密码不是 `root`，修改：
+
+```yaml
+spring:
+  datasource:
+    password: 你的MySQL密码
 ```
 
 ## 前端启动
@@ -106,6 +121,37 @@ service / 123456
 admin / admin123
 huatong / 123456
 inspection / 123456
+```
+
+## 正式上线
+
+上线部署说明见：
+
+```text
+上线部署说明.md
+```
+
+生产环境建议使用 `prod` 配置，并通过环境变量传入数据库密码和 JWT 密钥：
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE="prod"
+$env:MYSQL_HOST="localhost"
+$env:MYSQL_DATABASE="cxjc"
+$env:MYSQL_USERNAME="root"
+$env:MYSQL_PASSWORD="你的数据库密码"
+$env:CXJC_JWT_SECRET="至少32位随机字符串"
+```
+
+一键构建脚本：
+
+```powershell
+scripts\build-prod.ps1
+```
+
+Docker Compose 配置：
+
+```text
+deploy/docker-compose.yml
 ```
 
 ## 后续需要补强的生产能力

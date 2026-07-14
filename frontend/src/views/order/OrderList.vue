@@ -4,7 +4,7 @@
       <h1 class="page-title">订单管理</h1>
       <div>
         <el-button :icon="Refresh" @click="loadOrders">刷新</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreate">新建订单</el-button>
+        <el-button v-if="canWrite" type="primary" :icon="Plus" @click="openCreate">新建订单</el-button>
       </div>
     </div>
 
@@ -59,12 +59,13 @@
           </template>
         </el-table-column>
         <el-table-column prop="updated_at" label="更新时间" min-width="170" />
-        <el-table-column label="操作" fixed="right" width="250">
+        <el-table-column label="操作" fixed="right" width="300">
           <template #default="{ row }">
             <el-button text type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button text @click="openEdit(row)">编辑</el-button>
-            <el-button text @click="toggleLock(row)">{{ row.shipping_locked ? '解除锁定' : '等通知' }}</el-button>
-            <el-button text type="danger" @click="remove(row)">删除</el-button>
+            <el-button text @click="downloadOrder(row)">导出</el-button>
+            <el-button v-if="canWrite" text @click="openEdit(row)">编辑</el-button>
+            <el-button v-if="canWrite" text @click="toggleLock(row)">{{ row.shipping_locked ? '解除锁定' : '等通知' }}</el-button>
+            <el-button v-if="canWrite" text type="danger" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -86,10 +87,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
-import { deleteOrder, listOrders, lockOrder, unlockOrder } from '@/api/order'
+import { deleteOrder, exportOrder, listOrders, lockOrder, unlockOrder } from '@/api/order'
 import OrderFormDialog from './OrderFormDialog.vue'
 import OrderDetailDialog from './OrderDetailDialog.vue'
 
@@ -101,6 +102,8 @@ const formVisible = ref(false)
 const detailVisible = ref(false)
 const editingOrder = ref<any | null>(null)
 const detailOrderId = ref<number | null>(null)
+const roleCode = computed(() => localStorage.getItem('cxjc_role_code') || '')
+const canWrite = computed(() => ['ADMIN', 'SERVICE'].includes(roleCode.value))
 
 const query = reactive({
   keyword: '',
@@ -151,6 +154,10 @@ async function remove(row: any) {
   await deleteOrder(row.id)
   ElMessage.success('已删除')
   loadOrders()
+}
+
+async function downloadOrder(row: any) {
+  await exportOrder(row.id)
 }
 
 function afterSaved() {
