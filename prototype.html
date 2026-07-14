@@ -1,0 +1,2128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>采芯检测协同管理系统</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --ink: #15212f;
+      --muted: #637083;
+      --line: #dce3ea;
+      --brand: #0f766e;
+      --brand-dark: #115e59;
+      --blue: #2563eb;
+      --amber: #b45309;
+      --red: #b91c1c;
+      --green: #15803d;
+      --shadow: 0 14px 34px rgba(15, 23, 42, 0.08);
+      --radius: 8px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+      font-size: 14px;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 238px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 18px 14px;
+      color: #d9f3f0;
+      background: linear-gradient(180deg, #102a2d, #132f37);
+      border-right: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .brand {
+      padding: 10px 8px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: 700;
+      background: linear-gradient(135deg, #14b8a6, #f59e0b);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.3;
+    }
+
+    .brand p {
+      margin: 7px 0 0;
+      color: #a7c5c8;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .role-box {
+      padding: 16px 8px 12px;
+    }
+
+    .role-box label {
+      display: block;
+      margin-bottom: 8px;
+      color: #a7c5c8;
+      font-size: 12px;
+    }
+
+    .role-box select {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: var(--radius);
+      color: #eefdfa;
+      background: #0e2228;
+      padding: 0 10px;
+      outline: none;
+    }
+
+    .nav {
+      display: grid;
+      gap: 6px;
+      padding: 8px;
+    }
+
+    .nav button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 38px;
+      padding: 0 10px;
+      border-radius: var(--radius);
+      color: #c7dddf;
+      background: transparent;
+      text-align: left;
+    }
+
+    .nav button.active,
+    .nav button:hover {
+      color: #fff;
+      background: rgba(20, 184, 166, 0.16);
+    }
+
+    .nav small {
+      color: #91b3b7;
+    }
+
+    .main {
+      min-width: 0;
+      padding: 18px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(360px, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .search {
+      display: grid;
+      grid-template-columns: 1fr 130px;
+      gap: 10px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .search input,
+    .search select,
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      color: var(--ink);
+      padding: 7px 10px;
+      outline: none;
+    }
+
+    .search input:focus,
+    .search select:focus,
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      border-color: #7dd3c7;
+      box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.12);
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius);
+      color: var(--ink);
+      background: #e9eef4;
+      border: 1px solid #d7e0e8;
+      white-space: nowrap;
+    }
+
+    .btn.primary {
+      color: #fff;
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+
+    .btn.blue {
+      color: #fff;
+      background: var(--blue);
+      border-color: var(--blue);
+    }
+
+    .btn.warn {
+      color: #fff;
+      background: var(--amber);
+      border-color: var(--amber);
+    }
+
+    .btn.danger {
+      color: #fff;
+      background: var(--red);
+      border-color: var(--red);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .stat {
+      min-height: 86px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stat strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    .stat small {
+      display: block;
+      margin-top: 8px;
+      color: var(--brand);
+    }
+
+    .workspace {
+      display: grid;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      min-height: 54px;
+      padding: 12px 14px;
+      border-bottom: 1px solid #e8edf2;
+      background: #fbfcfd;
+    }
+
+    .panel-head h2,
+    .panel-head h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .panel-head p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .panel-body {
+      padding: 14px;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 28px;
+      padding: 0 9px;
+      border-radius: 999px;
+      color: var(--muted);
+      background: #fff;
+      border: 1px solid var(--line);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .chip.active {
+      color: #fff;
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+
+    .chip.green { color: var(--green); background: #eefaf2; border-color: #cdebd6; }
+    .chip.blue { color: var(--blue); background: #eef5ff; border-color: #cfe0ff; }
+    .chip.amber { color: var(--amber); background: #fff7ed; border-color: #fed7aa; }
+    .chip.red { color: var(--red); background: #fff1f2; border-color: #fecdd3; }
+    .chip.teal { color: var(--brand); background: #ecfdf5; border-color: #bde8df; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 10px 9px;
+      border-bottom: 1px solid #edf1f5;
+      text-align: left;
+      vertical-align: top;
+      font-size: 13px;
+    }
+
+    th {
+      color: var(--muted);
+      background: #f8fafc;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      cursor: pointer;
+    }
+
+    tbody tr:hover,
+    tbody tr.selected {
+      background: #f0fdfa;
+    }
+
+    .mono {
+      font-family: Consolas, "Microsoft YaHei", monospace;
+      font-weight: 700;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px 0;
+      border-bottom: 1px solid #e8edf2;
+      overflow-x: auto;
+    }
+
+    .tab {
+      min-height: 34px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-bottom: 0;
+      border-radius: 8px 8px 0 0;
+      color: var(--muted);
+      background: transparent;
+      white-space: nowrap;
+    }
+
+    .tab.active {
+      color: var(--brand-dark);
+      background: #fff;
+      border-color: #dce3ea;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .info {
+      min-height: 72px;
+      padding: 11px;
+      border: 1px solid #e8edf2;
+      border-radius: var(--radius);
+      background: var(--panel-2);
+    }
+
+    .info span {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .info strong {
+      word-break: break-word;
+    }
+
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .step {
+      min-height: 72px;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      font-size: 12px;
+    }
+
+    .step.done {
+      border-color: #9dd8c9;
+      background: #effcf8;
+    }
+
+    .step.current {
+      border-color: #fbbf24;
+      background: #fffbeb;
+    }
+
+    .step strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .file-tile {
+      min-height: 92px;
+      padding: 11px;
+      border: 1px dashed #b9c6d3;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, #ffffff, #f7fbfb);
+    }
+
+    .file-tile strong {
+      display: block;
+      margin-bottom: 7px;
+    }
+
+    .daily-grid,
+    .work-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .work-card {
+      padding: 12px;
+      border: 1px solid #e8edf2;
+      border-radius: var(--radius);
+      background: var(--panel-2);
+    }
+
+    .work-card h3,
+    .work-card h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+
+    .work-card ul {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .task-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .task {
+      padding: 10px;
+      border: 1px solid #e8edf2;
+      border-radius: var(--radius);
+      background: #fff;
+    }
+
+    .task strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .task span {
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .thread {
+      display: grid;
+      gap: 9px;
+      max-height: 480px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .bubble {
+      padding: 10px 11px;
+      border: 1px solid #e6edf2;
+      border-radius: var(--radius);
+      background: #fbfcfd;
+      line-height: 1.55;
+    }
+
+    .bubble small {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+
+    .action-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .action-list .btn {
+      justify-content: flex-start;
+      width: 100%;
+      min-height: 38px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      min-width: 620px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .field textarea {
+      min-height: 86px;
+      resize: vertical;
+    }
+
+    dialog {
+      width: min(760px, calc(100vw - 48px));
+      border: 0;
+      border-radius: var(--radius);
+      box-shadow: 0 24px 80px rgba(15, 23, 42, 0.28);
+      padding: 0;
+    }
+
+    .order-dialog {
+      width: min(1180px, calc(100vw - 48px));
+    }
+
+    .order-dialog .dialog-body {
+      max-height: min(760px, calc(100vh - 170px));
+      overflow: auto;
+    }
+
+    .order-modal-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 14px;
+      align-items: start;
+    }
+
+    dialog::backdrop {
+      background: rgba(15, 23, 42, 0.42);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px;
+      border-bottom: 1px solid #e8edf2;
+    }
+
+    .dialog-head h3 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .dialog-body {
+      padding: 16px;
+    }
+
+    .dialog-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 16px;
+      border-top: 1px solid #e8edf2;
+      background: #fbfcfd;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 5;
+      display: none;
+      max-width: 420px;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      color: #fff;
+      background: #1f2937;
+      box-shadow: var(--shadow);
+    }
+
+    .toast.show {
+      display: block;
+    }
+
+    .empty {
+      padding: 28px;
+      color: var(--muted);
+      text-align: center;
+      border: 1px dashed #cbd5e1;
+      border-radius: var(--radius);
+      background: #f8fafc;
+    }
+
+    @media (max-width: 1280px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .daily-grid,
+      .work-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 900px) {
+      .order-modal-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">芯</div>
+        <h1>采芯检测协同管理系统</h1>
+        <p>PC 端内部工作台，把微信群里的订单、入库、检测、发货、费用和沟通归档到同一条订单主线。</p>
+      </div>
+
+      <div class="role-box">
+        <label for="roleSelect">当前角色视角</label>
+        <select id="roleSelect">
+          <option value="ops">我方客服</option>
+          <option value="logistics">香港华通物流</option>
+          <option value="inspection">深圳采芯检测</option>
+          <option value="admin">系统管理员</option>
+        </select>
+      </div>
+
+      <div class="nav" id="navFilters"></div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="search">
+          <input id="searchInput" type="search" placeholder="搜索入仓号、客户、芯片型号、批次、物流单号、沟通内容">
+          <select id="sortSelect">
+            <option value="updated">最近更新</option>
+            <option value="storage">库龄优先</option>
+            <option value="status">状态分组</option>
+          </select>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="viewOrderBtn" title="查看当前选中订单">查看详情</button>
+          <button class="btn" id="editOrderBtn" title="编辑当前选中订单">编辑订单</button>
+          <button class="btn danger" id="deleteOrderBtn" title="删除当前选中订单">删除订单</button>
+          <button class="btn" id="exportOrderBtn" title="导出当前选中订单">导出单据</button>
+          <button class="btn primary" id="newOrderBtn" title="新建客户订单">＋ 新建订单</button>
+        </div>
+      </div>
+
+      <section class="stats" id="stats"></section>
+
+      <section class="workspace">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>订单列表</h2>
+              <p id="orderCount">0 条订单</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="filters" id="quickFilters"></div>
+            <div style="overflow:auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>入仓号</th>
+                    <th>客户</th>
+                    <th>芯片型号 / 批次</th>
+                    <th>服务类型</th>
+                    <th>数量</th>
+                    <th>状态</th>
+                    <th>发货</th>
+                    <th>风险</th>
+                    <th>更新</th>
+                  </tr>
+                </thead>
+                <tbody id="orderRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="orderDialog" class="order-dialog">
+    <div class="dialog-head">
+      <div>
+        <h3 id="detailTitle">订单详情</h3>
+        <div class="muted" id="detailSub">选择订单查看全流程信息</div>
+      </div>
+      <div class="toolbar">
+        <div id="detailBadges"></div>
+        <button class="btn" id="closeOrderDialog" type="button">关闭</button>
+      </div>
+    </div>
+    <div class="tabs" id="detailTabs"></div>
+    <div class="dialog-body">
+      <div class="order-modal-grid">
+        <div id="detailBody"></div>
+        <div>
+          <div class="panel" style="box-shadow:none">
+            <div class="panel-head">
+              <div>
+                <h3>订单操作</h3>
+                <p id="roleHint">按当前角色显示可执行动作</p>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="action-list" id="actionList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="actionDialog">
+    <form method="dialog" id="actionForm">
+      <div class="dialog-head">
+        <h3 id="dialogTitle">操作</h3>
+        <button class="btn" value="cancel" type="submit">关闭</button>
+      </div>
+      <div class="dialog-body" id="dialogBody"></div>
+      <div class="dialog-foot">
+        <button class="btn" value="cancel" type="submit">取消</button>
+        <button class="btn primary" id="dialogSubmit" value="default" type="submit">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const storageKey = "cx_inspection_frontend_v5";
+
+    const roles = {
+      ops: {
+        name: "我方客服",
+        hint: "全流程读写：接收客户需求、建单、入库协同、检测协同、锁发货、发货、费用、单据导出。",
+        actions: ["new", "edit", "delete", "receive", "inspection", "ship", "fee", "instruction", "exception", "message", "lock", "export"]
+      },
+      logistics: {
+        name: "香港华通物流",
+        hint: "只读视角：查询订单、库存、入库图、发货资料、库龄预警和沟通记录。",
+        actions: ["export"]
+      },
+      inspection: {
+        name: "深圳采芯检测",
+        hint: "检测视角：查看待检测订单，录入判定结果、异常备注、显微镜图片和报告。",
+        actions: ["inspection", "message", "export"]
+      },
+      admin: {
+        name: "系统管理员",
+        hint: "系统管理视角：查看全量数据，维护角色权限和业务术语。",
+        actions: ["export"]
+      }
+    };
+
+    const steps = ["已录入", "已入库", "检测中", "检测完成", "已发货", "完结"];
+    const filters = [
+      ["all", "全部"],
+      ["inbound", "待入库"],
+      ["inspection", "检测相关"],
+      ["ship", "待发货"],
+      ["locked", "等通知发货"],
+      ["risk", "异常/预警"]
+    ];
+    const tabs = [
+      ["overview", "总览"],
+      ["warehouse", "入库"],
+      ["inspection", "检测"],
+      ["shipping", "发货"],
+      ["fees", "费用"],
+      ["thread", "沟通"],
+      ["wechat", "流程复盘"],
+      ["files", "档案"]
+    ];
+
+    const workflowStages = [
+      {
+        stage: "1. 接收客户需求并建单",
+        cx: [
+          "把客户发来的型号、数量、批次、检测项目、发货方式、报告语言整理成订单。",
+          "识别客户特殊要求：开盖、X-RAY、英文报告、换袋抽真空、原袋随货、只验标签。",
+          "把群聊里的 Excel、PDF、运单号和客户备注归档到对应订单。"
+        ],
+        ht: [
+          "按入仓号或快递单号查找货物。",
+          "发现无记录入仓号、客户归属不清时，回报我方客服确认。",
+          "接收我方客服下发的单据和操作要求。"
+        ]
+      },
+      {
+        stage: "2. 到货入库与资料回传",
+        cx: [
+          "确认华通反馈的本地/SF/UPS/DHL/FedEx 到货信息。",
+          "核对实收件数、客户名称、入仓号、PL、标签和外箱照片。",
+          "要求补拍开箱图、外箱图、标签图、签收单，确保订单节点有留痕。"
+        ],
+        ht: [
+          "上传外箱、PL、标签、签收单、入库照片。",
+          "反馈本地到几件、顺丰到几件、是否已提、是否已安排。",
+          "对数量不符、无记录入仓、客户资料缺失进行现场说明。"
+        ]
+      },
+      {
+        stage: "3. 检测/验货/包装处理",
+        cx: [
+          "下发检测和验货要求：香港外观、X-RAY、开盖、抽样数量、样品是否取回。",
+          "下发包装要求：整包不拆、只验标签、去旧标签、贴新标签、换袋抽真空、外箱写入仓号。",
+          "把多个订单合并成一批提醒，避免华通漏验、漏拍、漏发。"
+        ],
+        ht: [
+          "按要求验货、拆包或不拆包、拍标签、拍包装状态。",
+          "反馈现场限制：托盘不够、标签不够、二维码过不了机、无法按原渠道寄。",
+          "回传样品是否已取、是否验完、包装是否处理完成。"
+        ]
+      },
+      {
+        stage: "4. 发货执行与运单回传",
+        cx: [
+          "下发顺丰寄付/到付、UPS、FedEx、DHL、香港派送、自提、专车等发货方式。",
+          "登记或确认运单号，要求发货前拍外箱、面单、标签、出货图；明确按发票/运单/文件为准发货。",
+          "校验收件资料：公司名、联系人、电话、地址、快递账号；字段有限制时拆分到地址栏或备注。",
+          "处理分货发货：250pcs/759pcs、先抽 10 片、尾数留库、两个包裹分开发。"
+        ],
+        ht: [
+          "安排发货，回传顺丰/UPS/DHL/FedEx 运单、出货图和签收单。",
+          "确认已送、已出、已提、已换单号、已安排专车或派送。",
+          "把无法发出的限制原因反馈给我方客服。"
+        ]
+      },
+      {
+        stage: "5. 异常确认与闭环",
+        cx: [
+          "把无入仓号、数量不符、二维码不过机、快递限制、客户资料缺失、标签不对、资料包缺失、收件资料字段限制登记为异常。",
+          "判断下一步：问客户、换单号、改渠道、改代收、补资料、修正标签、拆分地址字段、继续检测或暂停发货。",
+          "异常处理完成后在订单里闭环，不再依赖翻微信群记录。"
+        ],
+        ht: [
+          "说明异常原因并提供照片、单号、现场反馈。",
+          "按我方客服确认结果重新发货、重新贴标、换单号或等待资料。",
+          "回传处理结果，形成订单沟通记录。"
+        ]
+      }
+    ];
+
+    const extractedTasks = [
+      ["派送/寄付", "顺丰到付、顺丰寄付、UPS 到付、FedEx、DHL、香港派送、专车、自提。"],
+      ["到货确认", "确认本地几件、SF/UPS/DHL 是否收到，上传外箱、PL、标签、签收单。"],
+      ["检测要求", "香港外观、X-RAY、开盖、英文报告、中文报告、样品取样、抽检数量。"],
+      ["包装要求", "外箱写入仓号、打包照片、不要拆整包、只验标签、换袋抽真空、原袋随货。"],
+      ["分货留库", "分 250/759/999pcs、先取 10 片、尾数留库、每包拆一包。"],
+      ["发货资料包", "标签、Invoice & Packing List、COC、INV/BPL 多份打印、寄件信息、收件地址。"],
+      ["标签校验", "核对品牌、标签行数、型号/日期/数量、外箱入仓号；不对就改好再发。"],
+      ["收件资料校验", "公司名长度限制、不能填两个公司名、地址栏拆分、联系人电话和快递账号核对。"],
+      ["额外费用确认", "入仓服务费、派送费、快递附加费等先确认再登记，避免漏收或重复收。"],
+      ["异常闭环", "无记录入仓号、实发数量不一致、二维码不过机、贵重 IC 运输限制、客户资料缺失、文件或标签不符。"]
+    ];
+
+    const seedOrders = [
+      {
+        id: "HT-260629-018",
+        orderNo: "CX-20260629-018",
+        customer: "星河芯片贸易",
+        serviceType: "代检 + 代发",
+        chip: "H9HCNNNCPMMLXR",
+        quantity: 7,
+        received: 2,
+        warehouseSlot: "HK-A3-12",
+        receivedDiff: "系统应到 7 件，首批到仓 2 件，剩余 5 件待客户补发。",
+        status: "检测中",
+        reportLang: "中文 + 英文",
+        shippingMethod: "顺丰",
+        shipLocked: true,
+        storageDays: 17,
+        updatedAt: "2026-07-06 14:20",
+        batches: [
+          { batch: "2234", sample: "抽检 1 包", appearance: "PASS", authenticity: "PASS", remark: "标签与外观正常。" },
+          { batch: "2241", sample: "抽检 1 包", appearance: "待复核", authenticity: "PASS", remark: "标签印刷偏浅，等待客户确认。" }
+        ],
+        fees: { inspection: 3200, logistics: 380, storage: 420, demurrage: 0, misc: 0 },
+        shipping: { channel: "", tracking: "", carModel: "", freight: "" },
+        files: [
+          { type: "入库", name: "开箱照片-首批2件.jpg" },
+          { type: "入库", name: "标签照片-2241.jpg" },
+          { type: "检测", name: "2241-显微镜复核图.jpg" }
+        ],
+        thread: [
+          { role: "我方客服", time: "流程记录", text: "客户要求两个批次各抽检 1 包，检测完成后先发报告，确认后再发货，订单已标记“等通知发货”。" },
+          { role: "我方客服", time: "流程记录", text: "首批已到仓 2 件，已补充外箱图和标签图，剩余 5 件待客户补货。" },
+          { role: "深圳检测", time: "流程记录", text: "2234 批次 PASS；2241 批次外观待复核，显微镜图已上传，请我方客服同步客户。" }
+        ],
+        instructions: [
+          "检测完成后先发报告，客户确认后再发货。",
+          "异常批次需同步客户确认，不可直接出货。",
+          "发货前必须补齐显微镜图和检测报告。"
+        ],
+        exceptions: [
+          "2241 批次外观待复核，等待客户判断是否继续发货。",
+          "首批只到 2/7 件，剩余 5 件需要继续追踪。"
+        ]
+      },
+      {
+        id: "HT-260629-021",
+        orderNo: "CX-20260629-021",
+        customer: "启明电子",
+        serviceType: "代发",
+        chip: "K4A8G085WC",
+        quantity: 3,
+        received: 3,
+        warehouseSlot: "HK-B1-06",
+        receivedDiff: "实收与订单一致。",
+        status: "已发货",
+        reportLang: "无需报告",
+        shippingMethod: "UPS",
+        shipLocked: false,
+        storageDays: 4,
+        updatedAt: "2026-07-05 17:45",
+        batches: [
+          { batch: "2310", sample: "不检测", appearance: "-", authenticity: "-", remark: "普通代发订单。" }
+        ],
+        fees: { inspection: 0, logistics: 260, storage: 0, demurrage: 0, misc: 0 },
+        shipping: { channel: "UPS", tracking: "1Z-900-CX21", carModel: "", freight: 260 },
+        files: [
+          { type: "入库", name: "启明电子-入库单.pdf" },
+          { type: "发货", name: "UPS面单-1Z-900-CX21.pdf" }
+        ],
+        thread: [
+          { role: "我方客服", time: "流程记录", text: "客户确认直接 UPS 发出，无需检测。" },
+          { role: "我方客服", time: "流程记录", text: "UPS 单号已归档，订单发货完成。" }
+        ],
+        instructions: [
+          "普通代发订单，按客户确认渠道发出。",
+          "发货后回传 UPS 面单和出货图。"
+        ],
+        exceptions: []
+      },
+      {
+        id: "HT-260628-009",
+        orderNo: "CX-20260628-009",
+        customer: "宏芯国际",
+        serviceType: "代存",
+        chip: "MT41K512M16",
+        quantity: 5,
+        received: 5,
+        warehouseSlot: "HK-C2-09",
+        receivedDiff: "实收与订单一致。",
+        status: "已入库",
+        reportLang: "无需报告",
+        shippingMethod: "等通知",
+        shipLocked: true,
+        storageDays: 23,
+        updatedAt: "2026-07-04 13:10",
+        batches: [
+          { batch: "2407", sample: "不检测", appearance: "-", authenticity: "-", remark: "客户要求暂存，等待发货通知。" }
+        ],
+        fees: { inspection: 0, logistics: 0, storage: 520, demurrage: 80, misc: 0 },
+        shipping: { channel: "", tracking: "", carModel: "", freight: "" },
+        files: [
+          { type: "入库", name: "宏芯国际-外箱图.jpg" },
+          { type: "入库", name: "宏芯国际-入库单.pdf" }
+        ],
+        thread: [
+          { role: "我方客服", time: "流程记录", text: "客户通知先暂存，不要发货，已锁定发货状态。" }
+        ],
+        instructions: [
+          "客户通知前暂存，不要发货。",
+          "库龄超过 20 天需提醒客服确认是否继续仓储。"
+        ],
+        exceptions: [
+          "库龄 23 天，已触发滞仓预警。"
+        ]
+      },
+      {
+        id: "X26061367",
+        orderNo: "CX-20260701-367",
+        customer: "恒晟辉",
+        serviceType: "代检 + 顺丰寄付",
+        chip: "STM6904TWEDS6F",
+        quantity: 4000,
+        received: 4000,
+        warehouseSlot: "HK-SF-待发",
+        receivedDiff: "华通反馈本地到货，后续出现顺丰二维码过不了机，需要换顺丰码。",
+        status: "检测完成",
+        reportLang: "中文",
+        shippingMethod: "顺丰寄付",
+        shipLocked: false,
+        storageDays: 2,
+        updatedAt: "2026-07-08 09:25",
+        batches: [
+          { batch: "X26061367", sample: "抽两片样品寄回深，样品标注型号和数量", appearance: "PASS", authenticity: "PASS", remark: "两片样品需确认是否已取，需要尽快验完。" }
+        ],
+        fees: { inspection: 0, logistics: 0, storage: 0, demurrage: 0, misc: 300 },
+        shipping: { channel: "顺丰", tracking: "已换新顺丰运单号", carModel: "", freight: "" },
+        files: [
+          { type: "入库", name: "X26061367-本地到货照片.jpg" },
+          { type: "发货", name: "X26061367-新顺丰标签照片.jpg" }
+        ],
+        thread: [
+          { role: "我方客服", time: "流程记录", text: "检测完以后，取两片样品带回来，样品标注好型号、数量。这个验下。" },
+          { role: "华通物流", time: "流程记录", text: "刚才 SF 打来说那个号码过不了机，是否再换个 SF 二维码？" },
+          { role: "我方客服", time: "流程记录", text: "换吧，换了以后新的号码给我下。" },
+          { role: "华通物流", time: "流程记录", text: "X26061367 已换顺丰运单号，并上传新标签照片。" }
+        ],
+        instructions: [
+          "检测后取两片样品寄回深圳，样品需标注型号和数量。",
+          "需要打印一份入仓单 + INVOICE，使用指定收件资料。",
+          "二维码过不了机后改换顺丰码，新号码必须回传。"
+        ],
+        exceptions: [
+          "顺丰二维码过不了机，已要求华通换新顺丰码。",
+          "SF 增加入仓服务费 HK$300，需要登记费用并确认是否可收。",
+          "两片样品是否已取需确认，需要尽快验完并闭环。"
+        ]
+      },
+      {
+        id: "X26071039",
+        orderNo: "CX-20260710-039",
+        customer: "伯润万达",
+        serviceType: "代收 + 分货 + 顺丰寄付",
+        chip: "MT53E1G32D2FW-046 IT:C",
+        quantity: 999,
+        received: 999,
+        warehouseSlot: "HK-A-分货",
+        receivedDiff: "客户要求分货，250pcs 与 759pcs 分开发，先抽 10 片后再发。",
+        status: "已发货",
+        reportLang: "无需报告",
+        shippingMethod: "顺丰寄付",
+        shipLocked: false,
+        storageDays: 1,
+        updatedAt: "2026-07-07 16:41",
+        batches: [
+          { batch: "X26071039-1", sample: "240/250 片", appearance: "PASS", authenticity: "-", remark: "先把分好的 250 片剪 10 片下来，然后再发走。" },
+          { batch: "X26071039-2", sample: "759 片", appearance: "PASS", authenticity: "-", remark: "减掉 240pcs 后剩余发出。" }
+        ],
+        fees: { inspection: 0, logistics: 0, storage: 0, demurrage: 0, misc: 0 },
+        shipping: { channel: "顺丰", tracking: "SF0210424898109 / SF0210424870616", carModel: "", freight: "" },
+        files: [
+          { type: "发货", name: "X26071039-1-出货图.jpg" },
+          { type: "发货", name: "X26071039-2-出货图.jpg" },
+          { type: "发货", name: "X26071039-顺丰寄付.pdf" }
+        ],
+        thread: [
+          { role: "我方客服", time: "流程记录", text: "一共 999pcs，减掉 240pcs，就是剩下 759pcs，把从 250 片里面剪下 10 片和这个装一起寄走。" },
+          { role: "我方客服", time: "流程记录", text: "先把分好的那 250 片剪 10 片下来，然后再发走。" },
+          { role: "华通物流", time: "流程记录", text: "X26071039-1 出货图，X26071039-2 出货图。" }
+        ],
+        instructions: [
+          "分货：250pcs 与 759pcs 分开发。",
+          "先从 250 片中剪 10 片，再与另一批一起寄走。",
+          "每个拆分包裹必须分别回传顺丰单号和出货图。"
+        ],
+        exceptions: [
+          "分货数量需要人工复核，避免 250/759/999 口径不一致。"
+        ]
+      },
+      {
+        id: "X26071044",
+        orderNo: "CX-20260710-044",
+        customer: "凯新达",
+        serviceType: "代检",
+        chip: "MT60B1G16HD-64B:H",
+        quantity: 3000,
+        received: 3000,
+        warehouseSlot: "HK-检测待办",
+        receivedDiff: "实收到货，客户要求香港外观、X-RAY、开盖、英文报告。",
+        status: "检测中",
+        reportLang: "英文",
+        shippingMethod: "等通知",
+        shipLocked: true,
+        storageDays: 1,
+        updatedAt: "2026-07-07 18:34",
+        batches: [
+          { batch: "X26071044", sample: "申请编号 7506", appearance: "待确认", authenticity: "待确认", remark: "香港外观、X-RAY、开盖、英文，申请编号 7506。" }
+        ],
+        fees: { inspection: 0, logistics: 0, storage: 0, demurrage: 0, misc: 0 },
+        shipping: { channel: "", tracking: "", carModel: "", freight: "" },
+        files: [
+          { type: "入库", name: "X26071044-到货外箱图.jpg" }
+        ],
+        thread: [
+          { role: "我方客服", time: "流程记录", text: "X26071044 凯新达，香港外观、X-RAY、开盖、英文，申请编号 7506。" },
+          { role: "我方客服", time: "流程记录", text: "这个两片还没验，需要尽快验完。" }
+        ],
+        instructions: [
+          "检测项目：香港外观、X-RAY、开盖。",
+          "报告语言：英文。",
+          "申请编号：7506；检测任务需要尽快验完。"
+        ],
+        exceptions: [
+          "两片样品未验完，需要当天闭环。"
+        ]
+      },
+      {
+        id: "X26071048",
+        orderNo: "CX-20260710-048",
+        customer: "美创讯科",
+        serviceType: "代收 + 包装处理",
+        chip: "NT5AD512M16C4-HR",
+        quantity: 10000,
+        received: 10000,
+        warehouseSlot: "HK-包装处理",
+        receivedDiff: "客户要求换袋抽真空，原袋随货。",
+        status: "已入库",
+        reportLang: "中文",
+        shippingMethod: "等通知",
+        shipLocked: true,
+        storageDays: 1,
+        updatedAt: "2026-07-07 18:24",
+        batches: [
+          { batch: "X26071048", sample: "不抽检", appearance: "PASS", authenticity: "-", remark: "换袋抽真空，原袋随货。" }
+        ],
+        fees: { inspection: 0, logistics: 0, storage: 0, demurrage: 0, misc: 0 },
+        shipping: { channel: "", tracking: "", carModel: "", freight: "" },
+        files: [
+          { type: "入库", name: "X26071048-外箱图.jpg" }
+        ],
+        thread: [
+          { role: "我方客服", time: "流程记录", text: "换袋抽真空，原袋随货。" }
+        ],
+        instructions: [
+          "包装要求：换袋抽真空，原袋随货。",
+          "处理完成后回传包装前后照片。"
+        ],
+        exceptions: []
+      },
+      {
+        id: "X26071005",
+        orderNo: "CX-20260710-005",
+        customer: "标签资料包客户",
+        serviceType: "代发 + 单据资料包",
+        chip: "标签 / INV / BPL / COC",
+        quantity: 1,
+        received: 1,
+        warehouseSlot: "HK-文件待核",
+        receivedDiff: "客户要求麻烦今天帮忙发，需要贴标签，小标签贴在内盘，大标签贴在外箱；若型号或 date 信息不同请及时告知修改。",
+        status: "已入库",
+        reportLang: "无需报告",
+        shippingMethod: "按文件安排",
+        shipLocked: true,
+        storageDays: 0,
+        updatedAt: "2026-07-08 16:00",
+        batches: [
+          { batch: "X26071005", sample: "不检测", appearance: "待确认", authenticity: "-", remark: "发货前需校验标签、品牌、INV/BPL、COC 和打印份数。" }
+        ],
+        fees: { inspection: 0, logistics: 0, storage: 0, demurrage: 0, misc: 0 },
+        shipping: { channel: "待确认", tracking: "", carModel: "", freight: "" },
+        files: [
+          { type: "单据", name: "X26071005-标签.xls" },
+          { type: "单据", name: "X26071005-Invoice & List.xls" },
+          { type: "单据", name: "X26071005-COC.pdf" },
+          { type: "发货", name: "X26071005-FedEx-Waybill.pdf" }
+        ],
+        thread: [
+          { role: "我方客服", time: "流程记录", text: "发货资料包已下发：标签、Invoice & Packing List、COC。需要打印完整 INV/BPL 3 份、COC 1 份，核对型号和 date。" },
+          { role: "华通物流", time: "流程记录", text: "反馈标签不对、少一行，已按文件修正并回传照片。" },
+          { role: "我方客服", time: "流程记录", text: "以文件为准安排发出，二维码下单不要填写发货描述。" },
+          { role: "我方客服", time: "流程记录", text: "FedEx 收件资料公司名字段有限制，超长内容拆到地址栏或备注，避免两个公司名同时填写。" }
+        ],
+        instructions: [
+          "小标签贴内盘，大标签贴外箱；发货前回传标签照片。",
+          "打印完整 INV/BPL 3 份、COC 1 份，按文件为准安排发货。",
+          "二维码下单不要填写发货描述，避免仓库/快递误按描述发错。",
+          "FedEx 寄件信息需核对公司名、地址、联系人、电话和账号；字段有限制时拆分填写。"
+        ],
+        exceptions: [
+          "标签内容不对且少一行，必须修正并回传照片后才能出货。",
+          "客户是否自己下单需要确认，避免重复发货或填错寄件方。",
+          "收件公司名字段有限制，不能同时填写两个公司名；需要确认地址拆分方式。",
+          "签收单/派送回执需要确认是否已有，缺失时需追补。"
+        ]
+      }
+    ];
+
+    let state = loadState();
+
+    function loadState() {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (!roles[parsed.role]) parsed.role = "ops";
+          return parsed;
+        } catch (error) { localStorage.removeItem(storageKey); }
+      }
+      return {
+        orders: structuredClone(seedOrders),
+        selectedId: "HT-260629-018",
+        role: "ops",
+        filter: "all",
+        tab: "overview",
+        query: "",
+        sort: "updated"
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    }
+
+    function nowText() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function selectedOrder() {
+      return state.orders.find(order => order.id === state.selectedId) || state.orders[0];
+    }
+
+    function can(action) {
+      return roles[state.role].actions.includes(action);
+    }
+
+    function statusClass(order) {
+      if (order.shipLocked) return "amber";
+      if (order.status.includes("发货") || order.status === "完结") return "green";
+      if (order.status.includes("检测")) return "blue";
+      if (order.received < order.quantity) return "red";
+      return "teal";
+    }
+
+    function riskText(order) {
+      const risks = [];
+      if (order.received < order.quantity) risks.push("到货差异");
+      if (order.shipLocked) risks.push("锁发货");
+      if (order.storageDays >= 20) risks.push("滞仓");
+      if (order.batches.some(b => ["FAIL", "待复核", "待确认"].includes(b.appearance) || ["FAIL", "待确认"].includes(b.authenticity))) risks.push("检测异常");
+      if ((order.exceptions || []).some(item => !String(item).startsWith("已闭环"))) risks.push("群聊异常");
+      return risks.length ? risks.join(" / ") : "正常";
+    }
+
+    function filteredOrders() {
+      const q = state.query.trim().toLowerCase();
+      let rows = state.orders.filter(order => {
+        const haystack = [
+          order.id, order.orderNo, order.customer, order.chip, order.status,
+          order.shipping.tracking, order.receivedDiff,
+          ...order.batches.flatMap(b => [b.batch, b.remark]),
+          ...order.thread.map(item => item.text)
+        ].join(" ").toLowerCase();
+        const matchQuery = !q || haystack.includes(q);
+        const matchFilter =
+          state.filter === "all" ||
+          (state.filter === "inbound" && order.received < order.quantity) ||
+          (state.filter === "inspection" && order.serviceType.includes("检")) ||
+          (state.filter === "ship" && !order.shipping.tracking && order.received > 0) ||
+          (state.filter === "locked" && order.shipLocked) ||
+          (state.filter === "risk" && riskText(order) !== "正常");
+        return matchQuery && matchFilter;
+      });
+
+      rows.sort((a, b) => {
+        if (state.sort === "storage") return b.storageDays - a.storageDays;
+        if (state.sort === "status") return a.status.localeCompare(b.status, "zh-CN");
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+      return rows;
+    }
+
+    function render() {
+      document.getElementById("roleSelect").value = state.role;
+      document.getElementById("searchInput").value = state.query;
+      document.getElementById("sortSelect").value = state.sort;
+      document.getElementById("roleHint").textContent = roles[state.role].hint;
+      document.getElementById("newOrderBtn").disabled = !can("new");
+      const hasOrder = Boolean(selectedOrder());
+      document.getElementById("viewOrderBtn").disabled = !hasOrder;
+      document.getElementById("editOrderBtn").disabled = !hasOrder || !can("edit");
+      document.getElementById("deleteOrderBtn").disabled = !hasOrder || !can("delete");
+      document.getElementById("exportOrderBtn").disabled = !hasOrder || !can("export");
+      renderNav();
+      renderStats();
+      renderFilters();
+      renderOrderRows();
+      renderDetail();
+      renderActions();
+      saveState();
+    }
+
+    function renderNav() {
+      document.getElementById("navFilters").innerHTML = filters.map(([key, label]) => {
+        const count = countFilter(key);
+        return `<button class="${state.filter === key ? "active" : ""}" data-filter="${key}"><span>${label}</span><small>${count}</small></button>`;
+      }).join("");
+    }
+
+    function countFilter(key) {
+      const old = state.filter;
+      state.filter = key;
+      const count = filteredOrders().length;
+      state.filter = old;
+      return count;
+    }
+
+    function renderStats() {
+      const orders = state.orders;
+      const stats = [
+        ["总订单", orders.length, "全量订单池"],
+        ["待入库", orders.filter(o => o.received < o.quantity).length, "需补实收/差异"],
+        ["检测相关", orders.filter(o => o.serviceType.includes("检")).length, "进入检测端"],
+        ["锁定发货", orders.filter(o => o.shipLocked).length, "等客户通知"],
+        ["异常预警", orders.filter(o => riskText(o) !== "正常").length, "到货/滞仓/检测"]
+      ];
+      document.getElementById("stats").innerHTML = stats.map(item => `
+        <div class="stat">
+          <span>${item[0]}</span>
+          <strong>${item[1]}</strong>
+          <small>${item[2]}</small>
+        </div>
+      `).join("");
+    }
+
+    function renderFilters() {
+      document.getElementById("quickFilters").innerHTML = filters.map(([key, label]) =>
+        `<button class="chip ${state.filter === key ? "active" : ""}" data-filter="${key}">${label}</button>`
+      ).join("");
+    }
+
+    function renderOrderRows() {
+      const rows = filteredOrders();
+      document.getElementById("orderCount").textContent = `${rows.length} 条订单`;
+      document.getElementById("orderRows").innerHTML = rows.map(order => `
+        <tr data-id="${order.id}" class="${order.id === state.selectedId ? "selected" : ""}">
+          <td><div class="mono">${order.id}</div><div class="muted">${order.orderNo}</div></td>
+          <td><strong>${order.customer}</strong></td>
+          <td><strong>${order.chip}</strong><div class="muted">${order.batches.map(batch => batch.batch).join(" / ")}</div></td>
+          <td>${order.serviceType}</td>
+          <td>${order.received}/${order.quantity} 件</td>
+          <td><span class="chip ${statusClass(order)}">${order.status}</span></td>
+          <td><span class="chip ${order.shipLocked ? "amber" : "green"}">${order.shipLocked ? "等通知" : (order.shipping.tracking || "可处理")}</span></td>
+          <td><span class="chip ${riskText(order) === "正常" ? "green" : "red"}">${riskText(order)}</span><div class="muted">库龄 ${order.storageDays} 天</div></td>
+          <td>${order.updatedAt}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="9"><div class="empty">没有匹配的订单</div></td></tr>`;
+    }
+
+    function renderDetail() {
+      const order = selectedOrder();
+      if (!order) {
+        document.getElementById("detailBody").innerHTML = `<div class="empty">暂无订单</div>`;
+        document.getElementById("detailTitle").textContent = "订单详情";
+        document.getElementById("detailSub").textContent = "暂无可查看订单";
+        document.getElementById("detailBadges").innerHTML = "";
+        document.getElementById("detailTabs").innerHTML = "";
+        return;
+      }
+      state.selectedId = order.id;
+      document.getElementById("detailTitle").textContent = `${order.id}｜${order.customer}`;
+      document.getElementById("detailSub").textContent = `${order.serviceType} · ${order.chip} · ${order.quantity} 件`;
+      document.getElementById("detailBadges").innerHTML = `
+        <span class="chip ${statusClass(order)}">${order.status}</span>
+        <span class="chip ${order.shipLocked ? "amber" : "green"}">${order.shipLocked ? "等通知发货" : "可发货"}</span>
+      `;
+      document.getElementById("detailTabs").innerHTML = tabs.map(([key, label]) =>
+        `<button class="tab ${state.tab === key ? "active" : ""}" data-tab="${key}">${label}</button>`
+      ).join("");
+
+      const views = {
+        overview: renderOverview,
+        warehouse: renderWarehouse,
+        inspection: renderInspection,
+        shipping: renderShipping,
+        fees: renderFees,
+        thread: renderThread,
+        wechat: renderWechat,
+        files: renderFiles
+      };
+      document.getElementById("detailBody").innerHTML = views[state.tab](order);
+    }
+
+    function openOrderDialog() {
+      const order = selectedOrder();
+      if (!order) {
+        toast("请先选择订单。");
+        return;
+      }
+      renderDetail();
+      renderActions();
+      document.getElementById("orderDialog").showModal();
+    }
+
+    function renderOverview(order) {
+      return `
+        <div class="detail-grid">
+          ${info("订单编号", order.orderNo)}
+          ${info("服务类型", order.serviceType)}
+          ${info("报告语言", order.reportLang)}
+          ${info("芯片型号", order.chip)}
+          ${info("订单数量", `${order.quantity} 件`)}
+          ${info("实收到货", `${order.received} 件`)}
+          ${info("仓位", order.warehouseSlot || "待入库")}
+          ${info("发货方式", order.shippingMethod)}
+          ${info("库龄", `${order.storageDays} 天`)}
+        </div>
+        <div class="timeline">
+          ${steps.map(step => {
+            const currentIndex = steps.indexOf(order.status);
+            const stepIndex = steps.indexOf(step);
+            const cls = stepIndex < currentIndex ? "done" : stepIndex === currentIndex ? "current" : "";
+            return `<div class="step ${cls}"><strong>${step}</strong><span>${stepIndex <= currentIndex ? "已到达" : "待推进"}</span></div>`;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function renderWarehouse(order) {
+      return `
+        <div class="detail-grid">
+          ${info("应到数量", `${order.quantity} 件`)}
+          ${info("实收数量", `${order.received} 件`)}
+          ${info("到货差异", order.receivedDiff || "无差异")}
+          ${info("仓位", order.warehouseSlot || "未分配")}
+          ${info("库龄预警", order.storageDays >= 20 ? "已触发滞仓预警" : "正常")}
+          ${info("物流只读", state.role === "logistics" ? "当前无编辑权限" : "我方客服可维护")}
+        </div>
+        <h3>入库资料</h3>
+        <div class="file-grid">${fileTiles(order.files.filter(file => file.type === "入库"))}</div>
+      `;
+    }
+
+    function renderInspection(order) {
+      return `
+        <div style="overflow:auto">
+          <table>
+            <thead><tr><th>批次</th><th>抽检要求</th><th>外观判定</th><th>真伪判定</th><th>异常备注</th></tr></thead>
+            <tbody>
+              ${order.batches.map(batch => `
+                <tr>
+                  <td class="mono">${batch.batch}</td>
+                  <td>${batch.sample}</td>
+                  <td><span class="chip ${resultClass(batch.appearance)}">${batch.appearance}</span></td>
+                  <td><span class="chip ${resultClass(batch.authenticity)}">${batch.authenticity}</span></td>
+                  <td>${batch.remark || "-"}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+        <h3>检测档案</h3>
+        <div class="file-grid">${fileTiles(order.files.filter(file => file.type === "检测"))}</div>
+      `;
+    }
+
+    function renderShipping(order) {
+      return `
+        <div class="detail-grid">
+          ${info("发货锁定", order.shipLocked ? "等客户通知，禁止误发" : "未锁定")}
+          ${info("发货渠道", order.shipping.channel || order.shippingMethod || "待登记")}
+          ${info("物流单号", order.shipping.tracking || "待登记")}
+          ${info("车型", order.shipping.carModel || "无")}
+          ${info("运费", order.shipping.freight ? `HK$${order.shipping.freight}` : "待登记")}
+          ${info("当前状态", order.status)}
+        </div>
+        <h3>发货资料</h3>
+        <div class="file-grid">${fileTiles(order.files.filter(file => file.type === "发货"))}</div>
+      `;
+    }
+
+    function renderFees(order) {
+      const total = Number(order.fees.inspection || 0) + Number(order.fees.logistics || 0) + Number(order.fees.storage || 0) + Number(order.fees.demurrage || 0) + Number(order.fees.misc || 0);
+      return `
+        <div style="overflow:auto">
+          <table>
+            <thead><tr><th>费用项</th><th>金额</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>检测费</td><td>HK$${order.fees.inspection || 0}</td><td>手工登记，不自动计费</td></tr>
+              <tr><td>物流费</td><td>HK$${order.fees.logistics || 0}</td><td>顺丰 / UPS / 本地专车</td></tr>
+              <tr><td>仓储费</td><td>HK$${order.fees.storage || 0}</td><td>我方客服补录</td></tr>
+              <tr><td>滞仓费</td><td>HK$${order.fees.demurrage || 0}</td><td>只留存金额</td></tr>
+              <tr><td>其他服务费</td><td>HK$${order.fees.misc || 0}</td><td>入仓服务费、打印费、派送附加费等</td></tr>
+              <tr><td><strong>合计</strong></td><td><strong>HK$${total}</strong></td><td>不含核销、支付、分润</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderThread(order) {
+      return `<div class="thread">${order.thread.map(item => `
+        <div class="bubble">
+          <small>${item.role} · ${item.time}</small>
+          ${escapeHtml(item.text)}
+        </div>
+      `).join("")}</div>`;
+    }
+
+    function renderWechat(order) {
+      const instructions = order.instructions || [];
+      const exceptions = order.exceptions || [];
+      return `
+        <div class="work-grid">
+          <div class="work-card">
+            <h3>我方客服负责什么</h3>
+            <ul>
+              <li>把客户需求拆成可执行指令：检测、开盖、X-RAY、报告语言、派送方式、是否代收。</li>
+              <li>把群里的 Excel/PDF/运单号发给华通，要求对方确认收到、安排、发货、回传照片。</li>
+              <li>追异常：无记录入仓号、数量不符、二维码不过机、贵重 IC 快递限制、客户资料缺失。</li>
+              <li>把多个订单合并催办，要求同一批验货、分货、打包、贴标或去旧标签。</li>
+            </ul>
+          </div>
+          <div class="work-card">
+            <h3>华通物流负责什么</h3>
+            <ul>
+              <li>反馈本地/SF/UPS/DHL/FedEx 到货，上传外箱、PL、标签、签收单、出货图。</li>
+              <li>按我方客服指令安排顺丰寄付/到付、UPS、FedEx、DHL、香港派送、自提、专车。</li>
+              <li>现场确认包装状态：整包不拆、只验标签、开盖拍照、贴新标签、去旧标签。</li>
+              <li>把无法执行的情况回报给我方客服，例如货没到、二维码过不了机、不能 UPS 寄、托盘不够。</li>
+            </ul>
+          </div>
+        </div>
+        <div style="height:12px"></div>
+        <div class="daily-grid">
+          ${workflowStages.map(flow => `
+            <div class="work-card">
+              <h3>${flow.stage}</h3>
+              <h4>我方客服</h4>
+              <ul>${flow.cx.map(item => `<li>${item}</li>`).join("")}</ul>
+              <h4 style="margin-top:10px">华通物流</h4>
+              <ul>${flow.ht.map(item => `<li>${item}</li>`).join("")}</ul>
+            </div>
+          `).join("")}
+        </div>
+        <div style="height:12px"></div>
+        <div class="work-card">
+          <h3>系统需要沉淀的标准动作</h3>
+          <div class="task-list">
+            ${extractedTasks.map(item => `<div class="task"><strong>${item[0]}</strong><span>${item[1]}</span></div>`).join("")}
+          </div>
+        </div>
+        <div style="height:12px"></div>
+        <div class="work-grid">
+          <div class="work-card">
+            <h3>本订单客户指令</h3>
+            <div class="task-list">
+              ${instructions.length ? instructions.map(item => `<div class="task"><span>${escapeHtml(item)}</span></div>`).join("") : `<div class="empty">暂无结构化客户指令</div>`}
+            </div>
+          </div>
+          <div class="work-card">
+            <h3>本订单异常闭环</h3>
+            <div class="task-list">
+              ${exceptions.length ? exceptions.map(item => `<div class="task"><span>${escapeHtml(item)}</span></div>`).join("") : `<div class="empty">暂无未闭环异常</div>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFiles(order) {
+      return `
+        <div class="file-grid">${fileTiles(order.files)}</div>
+        <div style="height:12px"></div>
+        <div class="muted">文件上传在当前前端版本中以文件名归档和预览入口模拟，后续接后端对象存储即可替换。</div>
+      `;
+    }
+
+    function info(label, value) {
+      return `<div class="info"><span>${label}</span><strong>${escapeHtml(String(value || "-"))}</strong></div>`;
+    }
+
+    function fileTiles(files) {
+      if (!files.length) return `<div class="file-tile"><strong>暂无文件</strong><span class="muted">可在右侧操作台补充上传记录</span></div>`;
+      return files.map(file => `<div class="file-tile"><strong>${file.type}</strong><span>${escapeHtml(file.name)}</span></div>`).join("");
+    }
+
+    function resultClass(value) {
+      if (value === "PASS") return "green";
+      if (value === "FAIL") return "red";
+      if (value === "-" || value === "无需") return "";
+      return "amber";
+    }
+
+    function renderActions() {
+      const order = selectedOrder();
+      const actions = [
+        ["edit", "编辑订单基础信息", "", () => openDialog("edit")],
+        ["receive", "入库登记 / 到货差异", "", () => openDialog("receive")],
+        ["inspection", "录入检测结果", "blue", () => openDialog("inspection")],
+        ["ship", "发货登记", "", () => openDialog("ship")],
+        ["fee", "费用登记", "", () => openDialog("fee")],
+        ["instruction", "客户指令拆解", "blue", () => openDialog("instruction")],
+        ["exception", "异常确认闭环", "warn", () => openDialog("exception")],
+        ["message", "新增沟通记录", "", () => openDialog("message")],
+        ["lock", order && order.shipLocked ? "解除等通知发货" : "标记等通知发货", "warn", () => toggleLock()],
+        ["delete", "删除订单", "danger", () => deleteSelectedOrder()],
+        ["export", "导出订单单据", "", () => exportOrder()]
+      ];
+      document.getElementById("actionList").innerHTML = actions.map(([key, label, cls]) => {
+        const disabled = !can(key) || !order;
+        return `<button class="btn ${cls}" data-action="${key}" ${disabled ? "disabled" : ""}>${label}</button>`;
+      }).join("");
+
+    }
+
+    function openDialog(type) {
+      if (!can(type)) {
+        toast("当前角色没有该操作权限。");
+        return;
+      }
+      const order = selectedOrder();
+      const dialog = document.getElementById("actionDialog");
+      const title = document.getElementById("dialogTitle");
+      const body = document.getElementById("dialogBody");
+      const submit = document.getElementById("dialogSubmit");
+      submit.dataset.type = type;
+
+      const forms = {
+        new: {
+          title: "新建订单",
+          html: `
+            <div class="form-grid">
+              ${field("客户名称", "customer", "text", "星河芯片贸易")}
+              ${selectField("服务类型", "serviceType", ["代存", "代检", "代发", "代检 + 代发"], order ? order.serviceType : "")}
+              ${field("芯片型号", "chip", "text", "H9HCNNNCPMMLXR")}
+              ${field("数量", "quantity", "number", "1")}
+              ${field("批次号", "batch", "text", "2234")}
+              ${selectField("报告语言", "reportLang", ["无需报告", "中文", "英文", "中文 + 英文"])}
+              ${selectField("发货方式", "shippingMethod", ["等通知", "顺丰", "UPS", "本地专车", "报关发货"])}
+              ${field("抽检要求", "sample", "text", "抽检 1 包")}
+              ${textareaField("客户需求 / 群聊摘要", "remark", "客户要求检测完成后先发报告，确认后再发货。")}
+            </div>`
+        },
+        edit: {
+          title: "编辑订单基础信息",
+          html: `
+            <div class="form-grid">
+              ${field("客户名称", "customer", "text", order ? order.customer : "")}
+              ${selectField("服务类型", "serviceType", ["代存", "代检", "代发", "代检 + 代发"])}
+              ${field("芯片型号", "chip", "text", order ? order.chip : "")}
+              ${field("数量", "quantity", "number", order ? order.quantity : 1)}
+              ${field("实收件数", "received", "number", order ? order.received : 0)}
+              ${field("仓位", "warehouseSlot", "text", order ? order.warehouseSlot : "")}
+              ${selectField("报告语言", "reportLang", ["无需报告", "中文", "英文", "中文 + 英文"], order ? order.reportLang : "")}
+              ${selectField("发货方式", "shippingMethod", ["等通知", "顺丰", "UPS", "FedEx", "DHL", "香港派送", "自提", "专车", "报关发货"], order ? order.shippingMethod : "")}
+              ${textareaField("订单备注 / 到货差异", "receivedDiff", order ? order.receivedDiff : "")}
+            </div>`
+        },
+        receive: {
+          title: "入库登记 / 到货差异",
+          html: `
+            <div class="form-grid">
+              ${field("实收件数", "received", "number", order ? order.received : 0)}
+              ${field("仓位", "warehouseSlot", "text", order ? order.warehouseSlot : "")}
+              ${textareaField("到货差异说明", "receivedDiff", order ? order.receivedDiff : "")}
+              ${fileField("入库照片 / 入库单", "files")}
+            </div>`
+        },
+        inspection: {
+          title: "录入检测结果",
+          html: `
+            <div class="form-grid">
+              ${selectField("批次", "batch", order ? order.batches.map(b => b.batch) : [])}
+              ${selectField("外观判定", "appearance", ["PASS", "FAIL", "待复核"])}
+              ${selectField("真伪判定", "authenticity", ["PASS", "FAIL", "待确认"])}
+              ${selectField("报告语言", "reportLang", ["中文", "英文", "中文 + 英文"])}
+              ${textareaField("异常备注", "remark", "录入异常说明或复核结论。")}
+              ${fileField("显微镜图 / 检测报告", "files")}
+            </div>`
+        },
+        ship: {
+          title: "发货登记",
+          html: `
+            <div class="form-grid">
+              ${selectField("发货渠道", "channel", ["顺丰", "UPS", "本地专车", "报关发货"])}
+              ${field("物流单号", "tracking", "text", order ? order.shipping.tracking : "")}
+              ${field("车型", "carModel", "text", order ? order.shipping.carModel : "")}
+              ${field("运费 HK$", "freight", "number", order ? order.shipping.freight : 0)}
+              ${fileField("出货图片 / 发货单", "files")}
+              ${textareaField("发货备注", "remark", order && order.shipLocked ? "当前订单处于等通知发货，保存会同步解除锁定。" : "")}
+            </div>`
+        },
+        fee: {
+          title: "费用登记",
+          html: `
+            <div class="form-grid">
+              ${field("检测费 HK$", "inspection", "number", order ? order.fees.inspection : 0)}
+              ${field("物流费 HK$", "logistics", "number", order ? order.fees.logistics : 0)}
+              ${field("仓储费 HK$", "storage", "number", order ? order.fees.storage : 0)}
+              ${field("滞仓费 HK$", "demurrage", "number", order ? order.fees.demurrage : 0)}
+              ${field("其他服务费 HK$", "misc", "number", order ? (order.fees.misc || 0) : 0)}
+              ${textareaField("费用说明", "remark", "费用只做订单内金额留存，不参与自动核销。可记录入仓服务费、打印费、派送附加费等。")}
+            </div>`
+        },
+        instruction: {
+          title: "客户指令拆解",
+          html: `
+            <div class="form-grid">
+              ${selectField("指令类型", "instructionType", ["检测要求", "发货方式", "包装要求", "分货留库", "单据资料", "标签校验", "收件资料", "清关发票", "费用确认", "客户等通知"])}
+              ${selectField("执行方", "owner", ["我方客服", "华通物流", "深圳检测", "客户待确认"])}
+              ${textareaField("指令内容", "instruction", "例如：香港外观、X-RAY、开盖，英文报告；或 INV/BPL 打印 3 份、COC 1 份，标签贴内盘和外箱。")}
+              ${textareaField("验收标准", "acceptance", "例如：发货前回传外箱图、PL、标签图、运单号；标签型号/date/数量核对无误；收件资料字段可正常下单。")}
+            </div>`
+        },
+        exception: {
+          title: "异常确认闭环",
+          html: `
+            <div class="form-grid">
+              ${selectField("异常类型", "exceptionType", ["无记录入仓号", "数量不符", "快递限制", "二维码不过机", "客户资料缺失", "收件资料限制", "包装/标签异常", "单据资料缺失", "重复/误发风险", "额外费用待确认", "签收单缺失", "货未到"])}
+              ${selectField("处理状态", "exceptionStatus", ["待确认", "已通知客户", "已安排处理", "已闭环"])}
+              ${textareaField("异常说明", "exception", "例如：SF 单号无记录无法入仓，请确认客户归属；或 FedEx 不能寄贵重 IC，需要改渠道。")}
+              ${textareaField("下一步", "nextStep", "例如：等客户提供资料 / 换顺丰单号 / 尽快验完 / 发货前去旧标签。")}
+            </div>`
+        },
+        message: {
+          title: "新增沟通记录",
+          html: `
+            <div class="form-grid">
+              ${field("记录人", "role", "text", roles[state.role].name)}
+              ${textareaField("沟通内容", "text", "")}
+              ${fileField("沟通附件", "files")}
+            </div>`
+        }
+      };
+
+      if (!forms[type]) {
+        toast("未知操作类型。");
+        return;
+      }
+      if (type !== "new" && !order) {
+        toast("请先选择订单。");
+        return;
+      }
+      title.textContent = forms[type].title;
+      body.innerHTML = forms[type].html;
+      dialog.showModal();
+    }
+
+    function field(label, name, type, value) {
+      return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" value="${escapeAttr(value)}" required></div>`;
+    }
+
+    function selectField(label, name, options, selected = "") {
+      return `<div class="field"><label>${label}</label><select name="${name}">${options.map(item => `<option value="${escapeAttr(item)}" ${item === selected ? "selected" : ""}>${item}</option>`).join("")}</select></div>`;
+    }
+
+    function textareaField(label, name, value) {
+      return `<div class="field full"><label>${label}</label><textarea name="${name}" required>${escapeHtml(String(value || ""))}</textarea></div>`;
+    }
+
+    function fileField(label, name) {
+      return `<div class="field full"><label>${label}</label><input name="${name}" type="file" multiple></div>`;
+    }
+
+    function handleSubmit(event) {
+      if (event.submitter && event.submitter.value === "cancel") return;
+      event.preventDefault();
+      const type = document.getElementById("dialogSubmit").dataset.type;
+      const form = new FormData(document.getElementById("actionForm"));
+      const order = selectedOrder();
+      const files = Array.from(document.querySelector("input[type=file]")?.files || []);
+
+      if (type === "new") {
+        const id = nextWarehouseNo();
+        const newOrder = {
+          id,
+          orderNo: `CX-${id.replace("HT-", "").replaceAll("-", "")}`,
+          customer: form.get("customer"),
+          serviceType: form.get("serviceType"),
+          chip: form.get("chip"),
+          quantity: Number(form.get("quantity")),
+          received: 0,
+          warehouseSlot: "",
+          receivedDiff: "待入库。",
+          status: "已录入",
+          reportLang: form.get("reportLang"),
+          shippingMethod: form.get("shippingMethod"),
+          shipLocked: form.get("shippingMethod") === "等通知",
+          storageDays: 0,
+          updatedAt: nowText(),
+          batches: [{ batch: form.get("batch"), sample: form.get("sample"), appearance: "待检测", authenticity: "待检测", remark: form.get("remark") }],
+          fees: { inspection: 0, logistics: 0, storage: 0, demurrage: 0, misc: 0 },
+          shipping: { channel: "", tracking: "", carModel: "", freight: "" },
+          files: [],
+          thread: [{ role: roles[state.role].name, time: nowText(), text: `新建订单：${form.get("remark")}` }],
+          instructions: [form.get("remark")],
+          exceptions: []
+        };
+        state.orders.unshift(newOrder);
+        state.selectedId = id;
+      }
+
+      if (type === "edit" && order) {
+        order.customer = form.get("customer");
+        order.serviceType = form.get("serviceType");
+        order.chip = form.get("chip");
+        order.quantity = Number(form.get("quantity"));
+        order.received = Number(form.get("received"));
+        order.warehouseSlot = form.get("warehouseSlot");
+        order.reportLang = form.get("reportLang");
+        order.shippingMethod = form.get("shippingMethod");
+        order.receivedDiff = form.get("receivedDiff");
+        addThread(order, roles[state.role].name, "订单基础信息已更新。");
+        touch(order);
+      }
+
+      if (type === "receive" && order) {
+        order.received = Number(form.get("received"));
+        order.warehouseSlot = form.get("warehouseSlot");
+        order.receivedDiff = form.get("receivedDiff");
+        order.status = order.received >= order.quantity ? "已入库" : "已入库";
+        appendFiles(order, "入库", files);
+        addThread(order, `${roles[state.role].name}`, `入库登记：实收 ${order.received}/${order.quantity} 件。${order.receivedDiff}`);
+        touch(order);
+      }
+
+      if (type === "inspection" && order) {
+        const batch = order.batches.find(item => item.batch === form.get("batch"));
+        if (batch) {
+          batch.appearance = form.get("appearance");
+          batch.authenticity = form.get("authenticity");
+          batch.remark = form.get("remark");
+        }
+        order.reportLang = form.get("reportLang");
+        order.status = order.batches.every(b => ["PASS", "-", "无需"].includes(b.appearance) && ["PASS", "-", "无需"].includes(b.authenticity)) ? "检测完成" : "检测中";
+        appendFiles(order, "检测", files);
+        addThread(order, `${roles[state.role].name}`, `检测更新：批次 ${form.get("batch")}，外观 ${form.get("appearance")}，真伪 ${form.get("authenticity")}。${form.get("remark")}`);
+        touch(order);
+      }
+
+      if (type === "ship" && order) {
+        order.shipping.channel = form.get("channel");
+        order.shipping.tracking = form.get("tracking");
+        order.shipping.carModel = form.get("carModel");
+        order.shipping.freight = Number(form.get("freight"));
+        order.shippingMethod = form.get("channel");
+        order.fees.logistics = Number(form.get("freight")) || order.fees.logistics;
+        order.shipLocked = false;
+        order.status = "已发货";
+        appendFiles(order, "发货", files);
+        addThread(order, `${roles[state.role].name}`, `发货登记：${order.shipping.channel} ${order.shipping.tracking || ""}。${form.get("remark")}`);
+        touch(order);
+      }
+
+      if (type === "fee" && order) {
+        order.fees.inspection = Number(form.get("inspection"));
+        order.fees.logistics = Number(form.get("logistics"));
+        order.fees.storage = Number(form.get("storage"));
+        order.fees.demurrage = Number(form.get("demurrage"));
+        order.fees.misc = Number(form.get("misc"));
+        addThread(order, `${roles[state.role].name}`, `费用登记已更新。${form.get("remark")}`);
+        touch(order);
+      }
+
+      if (type === "instruction" && order) {
+        order.instructions ||= [];
+        const text = `${form.get("instructionType")}｜${form.get("owner")}｜${form.get("instruction")}｜验收：${form.get("acceptance")}`;
+        order.instructions.push(text);
+        addThread(order, roles[state.role].name, `客户指令拆解：${text}`);
+        touch(order);
+      }
+
+      if (type === "exception" && order) {
+        order.exceptions ||= [];
+        const text = `${form.get("exceptionType")}｜${form.get("exceptionStatus")}｜${form.get("exception")}｜下一步：${form.get("nextStep")}`;
+        if (form.get("exceptionStatus") === "已闭环") {
+          order.exceptions.push(`已闭环：${text}`);
+        } else {
+          order.exceptions.push(text);
+        }
+        addThread(order, roles[state.role].name, `异常确认：${text}`);
+        touch(order);
+      }
+
+      if (type === "message" && order) {
+        addThread(order, form.get("role"), form.get("text"));
+        appendFiles(order, "沟通", files);
+        touch(order);
+      }
+
+      document.getElementById("actionDialog").close();
+      toast("已保存操作并写入订单记录。");
+      render();
+    }
+
+    function appendFiles(order, type, files) {
+      files.forEach(file => order.files.push({ type, name: file.name }));
+    }
+
+    function addThread(order, role, text) {
+      order.thread.push({ role, time: nowText(), text });
+    }
+
+    function touch(order) {
+      order.updatedAt = nowText();
+    }
+
+    function nextWarehouseNo() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      const date = `${String(d.getFullYear()).slice(2)}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+      const count = state.orders.filter(order => order.id.includes(`HT-${date}`)).length + 1;
+      return `HT-${date}-${String(count).padStart(3, "0")}`;
+    }
+
+    function toggleLock() {
+      const order = selectedOrder();
+      if (!order || !can("lock")) return;
+      order.shipLocked = !order.shipLocked;
+      addThread(order, roles[state.role].name, order.shipLocked ? "已标记等通知发货，物流端只读可见，不可自行解除。" : "已解除等通知发货，可以进入发货登记。");
+      touch(order);
+      toast(order.shipLocked ? "已锁定发货。" : "已解除发货锁定。");
+      render();
+    }
+
+    function deleteSelectedOrder() {
+      const order = selectedOrder();
+      if (!order || !can("delete")) {
+        toast("当前角色不能删除订单。");
+        return;
+      }
+      const ok = window.confirm(`确认删除订单 ${order.id}？此操作只删除当前前端示例数据。`);
+      if (!ok) return;
+      state.orders = state.orders.filter(item => item.id !== order.id);
+      state.selectedId = state.orders[0]?.id || "";
+      if (document.getElementById("orderDialog").open) {
+        document.getElementById("orderDialog").close();
+      }
+      toast("订单已删除。");
+      render();
+    }
+
+    function exportOrder() {
+      const order = selectedOrder();
+      if (!order) return;
+      const text = [
+        "采芯检测协同管理系统 - 订单单据",
+        `入仓号：${order.id}`,
+        `订单编号：${order.orderNo}`,
+        `客户：${order.customer}`,
+        `服务类型：${order.serviceType}`,
+        `芯片型号：${order.chip}`,
+        `数量：${order.quantity} 件，实收：${order.received} 件`,
+        `状态：${order.status}`,
+        `发货锁定：${order.shipLocked ? "等通知发货" : "未锁定"}`,
+        `发货：${order.shipping.channel || order.shippingMethod} ${order.shipping.tracking || ""}`,
+        "",
+        "批次检测：",
+        ...order.batches.map(b => `- ${b.batch}｜${b.sample}｜外观 ${b.appearance}｜真伪 ${b.authenticity}｜${b.remark}`),
+        "",
+        "客户指令：",
+        ...((order.instructions || []).map(item => `- ${item}`)),
+        "",
+        "异常闭环：",
+        ...((order.exceptions || []).map(item => `- ${item}`)),
+        "",
+        "费用：",
+        `检测费 HK$${order.fees.inspection}，物流费 HK$${order.fees.logistics}，仓储费 HK$${order.fees.storage}，滞仓费 HK$${order.fees.demurrage}，其他服务费 HK$${order.fees.misc || 0}`,
+        "",
+        "沟通记录：",
+        ...order.thread.map(item => `- ${item.time} ${item.role}：${item.text}`)
+      ].join("\n");
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `${order.id}-订单单据.txt`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      toast("已导出订单单据。");
+    }
+
+    function toast(message) {
+      const node = document.getElementById("toast");
+      node.textContent = message;
+      node.classList.add("show");
+      window.clearTimeout(toast.timer);
+      toast.timer = window.setTimeout(() => node.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function escapeAttr(value) {
+      return escapeHtml(String(value ?? ""));
+    }
+
+    document.getElementById("roleSelect").addEventListener("change", event => {
+      state.role = event.target.value;
+      render();
+    });
+
+    document.getElementById("searchInput").addEventListener("input", event => {
+      state.query = event.target.value;
+      render();
+    });
+
+    document.getElementById("sortSelect").addEventListener("change", event => {
+      state.sort = event.target.value;
+      render();
+    });
+
+    document.getElementById("newOrderBtn").addEventListener("click", () => openDialog("new"));
+    document.getElementById("viewOrderBtn").addEventListener("click", openOrderDialog);
+    document.getElementById("editOrderBtn").addEventListener("click", () => openDialog("edit"));
+    document.getElementById("deleteOrderBtn").addEventListener("click", deleteSelectedOrder);
+    document.getElementById("exportOrderBtn").addEventListener("click", exportOrder);
+    document.getElementById("closeOrderDialog").addEventListener("click", () => {
+      document.getElementById("orderDialog").close();
+    });
+
+    document.addEventListener("click", event => {
+      const filterButton = event.target.closest("[data-filter]");
+      if (filterButton) {
+        state.filter = filterButton.dataset.filter;
+        render();
+        return;
+      }
+
+      const orderRow = event.target.closest("tr[data-id]");
+      if (orderRow) {
+        state.selectedId = orderRow.dataset.id;
+        render();
+        openOrderDialog();
+        return;
+      }
+
+      const tabButton = event.target.closest("[data-tab]");
+      if (tabButton) {
+        state.tab = tabButton.dataset.tab;
+        render();
+        return;
+      }
+
+      const actionButton = event.target.closest("[data-action]");
+      if (actionButton && !actionButton.disabled) {
+        const action = actionButton.dataset.action;
+        if (action === "lock") toggleLock();
+        else if (action === "delete") deleteSelectedOrder();
+        else if (action === "export") exportOrder();
+        else openDialog(action);
+        return;
+      }
+    });
+
+    document.getElementById("actionForm").addEventListener("submit", handleSubmit);
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<template>
+  <el-container class="layout">
+    <el-aside width="220px" class="aside">
+      <div class="brand">
+        <div class="brand-mark">CX</div>
+        <div>
+          <div class="brand-name">采芯检测</div>
+          <div class="brand-sub">协同管理系统</div>
+        </div>
+      </div>
+      <el-menu router default-active="/orders" class="menu">
+        <el-menu-item index="/orders">
+          <el-icon><Tickets /></el-icon>
+          <span>订单管理</span>
+        </el-menu-item>
+      </el-menu>
+    </el-aside>
+    <el-container>
+      <el-header class="header">
+        <div>正式业务工作台</div>
+        <div class="user">
+          <span>{{ userName }}</span>
+          <el-button size="small" @click="logout">退出</el-button>
+        </div>
+      </el-header>
+      <el-main class="main">
+        <router-view />
+      </el-main>
+    </el-container>
+  </el-container>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import { Tickets } from '@element-plus/icons-vue'
+
+const router = useRouter()
+const userName = computed(() => localStorage.getItem('cxjc_user_name') || '我方客服')
+
+function logout() {
+  localStorage.removeItem('cxjc_token')
+  localStorage.removeItem('cxjc_user_name')
+  router.push('/login')
+}
+</script>
+
+<style scoped>
+.layout {
+  min-height: 100vh;
+}
+
+.aside {
+  background: #172033;
+  color: #fff;
+}
+
+.brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  height: 64px;
+  padding: 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.brand-mark {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #172033;
+  font-weight: 800;
+}
+
+.brand-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.brand-sub {
+  color: #aab3c5;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.menu {
+  border-right: 0;
+  background: transparent;
+}
+
+.menu :deep(.el-menu-item) {
+  color: #d5dcea;
+}
+
+.menu :deep(.el-menu-item.is-active) {
+  color: #fff;
+  background: #2254a5;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  background: #fff;
+  border-bottom: 1px solid #e5eaf3;
+}
+
+.user {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.main {
+  padding: 0;
+}
+</style>
