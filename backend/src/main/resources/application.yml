@@ -25,6 +25,14 @@ spring:
 
 cxjc:
   upload-dir: ./uploads
+  storage:
+    provider: ${CXJC_STORAGE_PROVIDER:local}
+    local-dir: ${CXJC_UPLOAD_DIR:./uploads}
+    minio:
+      endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+      access-key: ${MINIO_ACCESS_KEY:minioadmin}
+      secret-key: ${MINIO_SECRET_KEY:minioadmin}
+      bucket: ${MINIO_BUCKET:cxjc}
   security:
     jwt-secret: ${CXJC_JWT_SECRET:change-this-secret-before-production-cxjc}
     jwt-expire-hours: ${CXJC_JWT_EXPIRE_HOURS:12}

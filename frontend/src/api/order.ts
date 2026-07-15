@@ -99,6 +99,22 @@ export async function exportOrder(id: number) {
   downloadBlob(response.data, fileName)
 }
 
+export async function exportOrderExcel(id: number) {
+  const response = await axios.get(`/api/orders/${id}/export/excel`, {
+    responseType: 'blob',
+    headers: authHeaders()
+  })
+  downloadBlob(response.data, fileNameFrom(response.headers['content-disposition'], `order-${id}.xlsx`))
+}
+
+export async function exportOrderPdf(id: number) {
+  const response = await axios.get(`/api/orders/${id}/export/pdf`, {
+    responseType: 'blob',
+    headers: authHeaders()
+  })
+  downloadBlob(response.data, fileNameFrom(response.headers['content-disposition'], `order-${id}.pdf`))
+}
+
 export async function uploadOrderFile(id: number, data: { bizType: string; fileType: string; file: File }) {
   const form = new FormData()
   form.append('orderId', String(id))
@@ -119,6 +135,16 @@ export async function downloadFile(id: number, name = `file-${id}`) {
   downloadBlob(response.data, name)
 }
 
+export async function previewFile(id: number) {
+  const response = await axios.get(`/api/files/${id}/preview`, {
+    responseType: 'blob',
+    headers: authHeaders()
+  })
+  const url = URL.createObjectURL(response.data)
+  window.open(url, '_blank')
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
 function authHeaders() {
   const token = localStorage.getItem('cxjc_token')
   return token ? { Authorization: `Bearer ${token}` } : {}
@@ -133,4 +159,9 @@ function downloadBlob(blob: Blob, fileName: string) {
   link.click()
   link.remove()
   URL.revokeObjectURL(url)
+}
+
+function fileNameFrom(disposition: string, fallback: string) {
+  const matched = disposition.match(/filename\*=UTF-8''([^;]+)/)
+  return matched ? decodeURIComponent(matched[1]) : fallback
 }

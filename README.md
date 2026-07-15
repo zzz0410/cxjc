@@ -30,9 +30,14 @@ cxjc/
 - 沟通记录
 - 文件档案元数据
 - 文件上传 / 下载
-- 订单 CSV 导出
+- 文件预览
+- 本地存储 / MinIO 存储切换
+- 订单 Excel / PDF / CSV 导出
 - 操作日志
 - 登录日志
+- 字典配置
+- 角色权限配置
+- 审计日志查询
 - 健康检查接口
 
 ## 后端启动
@@ -154,11 +159,10 @@ Docker Compose 配置：
 deploy/docker-compose.yml
 ```
 
-## 后续需要补强的生产能力
+备份脚本：
 
-- Spring Security + JWT 的正式鉴权和接口权限控制
-- 文件真实上传、下载、预览，存储切换到 MinIO 或 OSS
-- Excel / PDF 单据导出
-- 字典配置、角色权限配置页面
-- 操作日志审计详情
-- 数据备份和生产部署脚本
+```powershell
+scripts\backup-mysql.ps1
+scripts\backup-uploads.ps1
+scripts\restore-mysql.ps1 -SqlFile "备份文件路径"
+```

@@ -13,6 +13,18 @@
           <el-icon><Tickets /></el-icon>
           <span>订单管理</span>
         </el-menu-item>
+        <el-menu-item v-if="canAudit" index="/audit/logs">
+          <el-icon><DocumentChecked /></el-icon>
+          <span>审计日志</span>
+        </el-menu-item>
+        <el-sub-menu v-if="isAdmin" index="/system">
+          <template #title>
+            <el-icon><Setting /></el-icon>
+            <span>系统配置</span>
+          </template>
+          <el-menu-item index="/system/dicts">字典配置</el-menu-item>
+          <el-menu-item index="/system/roles">角色权限</el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
     <el-container>
@@ -34,11 +46,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { Tickets } from '@element-plus/icons-vue'
+import { DocumentChecked, Setting, Tickets } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userName = computed(() => localStorage.getItem('cxjc_user_name') || '我方客服')
 const roleName = computed(() => localStorage.getItem('cxjc_role_name') || localStorage.getItem('cxjc_role_code') || '未识别角色')
+const roleCode = computed(() => localStorage.getItem('cxjc_role_code') || '')
+const isAdmin = computed(() => roleCode.value === 'ADMIN')
+const canAudit = computed(() => ['ADMIN', 'SERVICE'].includes(roleCode.value))
 
 function logout() {
   localStorage.removeItem('cxjc_token')

@@ -2,7 +2,20 @@ package com.caixin.cxjc.order;
 
 import com.caixin.cxjc.common.PageResult;
 import com.caixin.cxjc.security.CurrentUserHolder;
+import com.lowagie.text.Document;
+import com.lowagie.text.Font;
+import com.lowagie.text.PageSize;
+import com.lowagie.text.Paragraph;
+import com.lowagie.text.pdf.BaseFont;
+import com.lowagie.text.pdf.PdfPCell;
+import com.lowagie.text.pdf.PdfPTable;
+import com.lowagie.text.pdf.PdfWriter;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
@@ -336,6 +349,54 @@ public class OrderService {
         }
     }
 
+    public void exportOrderExcel(long id, HttpServletResponse response) {
+        Map<String, Object> detail = detail(id);
+        Map<String, Object> order = cast(detail.get("order"));
+        String fileName = "order-" + order.get("order_no") + ".xlsx";
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + URLEncoder.encode(fileName, StandardCharsets.UTF_8));
+        try (Workbook workbook = new XSSFWorkbook()) {
+            appendSheet(workbook, "订单基础信息", List.of(order));
+            appendSheet(workbook, "入库记录", castList(detail.get("inbounds")));
+            appendSheet(workbook, "检测记录", castList(detail.get("inspections")));
+            appendSheet(workbook, "发货记录", castList(detail.get("shippings")));
+            appendSheet(workbook, "费用记录", castList(detail.get("fees")));
+            appendSheet(workbook, "客户指令", castList(detail.get("instructions")));
+            appendSheet(workbook, "异常闭环", castList(detail.get("exceptions")));
+            appendSheet(workbook, "沟通记录", castList(detail.get("communications")));
+            workbook.write(response.getOutputStream());
+            log(id, "导出Excel单据", fileName, CurrentUserHolder.username());
+        } catch (IOException exception) {
+            throw new IllegalStateException("导出 Excel 失败", exception);
+        }
+    }
+
+    public void exportOrderPdf(long id, HttpServletResponse response) {
+        Map<String, Object> detail = detail(id);
+        Map<String, Object> order = cast(detail.get("order"));
+        String fileName = "order-" + order.get("order_no") + ".pdf";
+        response.setContentType("application/pdf");
+        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + URLEncoder.encode(fileName, StandardCharsets.UTF_8));
+        try {
+            Document document = new Document(PageSize.A4.rotate());
+            PdfWriter.getInstance(document, response.getOutputStream());
+            document.open();
+            Font font = chineseFont();
+            document.add(new Paragraph("采芯检测订单单据 - " + order.get("order_no"), font));
+            appendPdfSection(document, font, "订单基础信息", List.of(order));
+            appendPdfSection(document, font, "入库记录", castList(detail.get("inbounds")));
+            appendPdfSection(document, font, "检测记录", castList(detail.get("inspections")));
+            appendPdfSection(document, font, "发货记录", castList(detail.get("shippings")));
+            appendPdfSection(document, font, "费用记录", castList(detail.get("fees")));
+            appendPdfSection(document, font, "客户指令", castList(detail.get("instructions")));
+            appendPdfSection(document, font, "异常闭环", castList(detail.get("exceptions")));
+            document.close();
+            log(id, "导出PDF单据", fileName, CurrentUserHolder.username());
+        } catch (Exception exception) {
+            throw new IllegalStateException("导出 PDF 失败", exception);
+        }
+    }
+
     public List<Map<String, Object>> children(String table, long orderId) {
         return jdbcTemplate.queryForList("select * from " + table + " where order_id = ? order by id desc", orderId);
     }
@@ -415,6 +476,68 @@ public class OrderService {
             List<String> values = headers.stream().map(header -> escapeCsv(row.get(header))).toList();
             csv.append(String.join(",", values)).append("\n");
         }
+    }
+
+    private void appendSheet(Workbook workbook, String title, List<Map<String, Object>> rows) {
+        Sheet sheet = workbook.createSheet(safeSheetName(title));
+        if (rows == null || rows.isEmpty()) {
+            sheet.createRow(0).createCell(0).setCellValue("暂无记录");
+            return;
+        }
+        List<String> headers = new ArrayList<>(rows.get(0).keySet());
+        Row headerRow = sheet.createRow(0);
+        for (int i = 0; i < headers.size(); i++) {
+            headerRow.createCell(i).setCellValue(headers.get(i));
+        }
+        for (int r = 0; r < rows.size(); r++) {
+            Row row = sheet.createRow(r + 1);
+            for (int c = 0; c < headers.size(); c++) {
+                Cell cell = row.createCell(c);
+                Object value = rows.get(r).get(headers.get(c));
+                cell.setCellValue(value == null ? "" : String.valueOf(value));
+            }
+        }
+        for (int i = 0; i < Math.min(headers.size(), 20); i++) {
+            sheet.autoSizeColumn(i);
+        }
+    }
+
+    private void appendPdfSection(Document document, Font font, String title, List<Map<String, Object>> rows) throws Exception {
+        document.add(new Paragraph(" "));
+        document.add(new Paragraph(title, font));
+        if (rows == null || rows.isEmpty()) {
+            document.add(new Paragraph("暂无记录", font));
+            return;
+        }
+        List<String> headers = new ArrayList<>(rows.get(0).keySet());
+        headers = headers.subList(0, Math.min(headers.size(), 8));
+        PdfPTable table = new PdfPTable(headers.size());
+        table.setWidthPercentage(100);
+        for (String header : headers) {
+            table.addCell(pdfCell(header, font));
+        }
+        for (Map<String, Object> row : rows) {
+            for (String header : headers) {
+                Object value = row.get(header);
+                table.addCell(pdfCell(value == null ? "" : String.valueOf(value), font));
+            }
+        }
+        document.add(table);
+    }
+
+    private PdfPCell pdfCell(String value, Font font) {
+        PdfPCell cell = new PdfPCell(new Paragraph(value, font));
+        cell.setPadding(4);
+        return cell;
+    }
+
+    private Font chineseFont() throws Exception {
+        BaseFont baseFont = BaseFont.createFont("STSong-Light", "UniGB-UCS2-H", BaseFont.NOT_EMBEDDED);
+        return new Font(baseFont, 9);
+    }
+
+    private String safeSheetName(String name) {
+        return name.replaceAll("[\\\\/?*\\[\\]:]", "_");
     }
 
     private String escapeCsv(Object value) {

@@ -160,6 +160,53 @@ CREATE TABLE IF NOT EXISTS sys_login_log (
   login_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS sys_role (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  role_code VARCHAR(32) NOT NULL UNIQUE,
+  role_name VARCHAR(64) NOT NULL,
+  remark VARCHAR(255),
+  sort_order INT NOT NULL DEFAULT 0,
+  enabled TINYINT NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS sys_permission (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  permission_code VARCHAR(128) NOT NULL UNIQUE,
+  permission_name VARCHAR(128) NOT NULL,
+  module_name VARCHAR(64) NOT NULL,
+  remark VARCHAR(255),
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS sys_role_permission (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  role_code VARCHAR(32) NOT NULL,
+  permission_code VARCHAR(128) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_role_permission (role_code, permission_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS sys_dict (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  dict_type VARCHAR(64) NOT NULL,
+  dict_label VARCHAR(128) NOT NULL,
+  dict_value VARCHAR(128) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  enabled TINYINT NOT NULL DEFAULT 1,
+  remark VARCHAR(255),
+  deleted TINYINT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE sys_role MODIFY role_name VARCHAR(64) NOT NULL;
+ALTER TABLE sys_role MODIFY remark VARCHAR(255);
+ALTER TABLE sys_permission MODIFY permission_name VARCHAR(128) NOT NULL;
+ALTER TABLE sys_permission MODIFY module_name VARCHAR(64) NOT NULL;
+ALTER TABLE sys_dict MODIFY dict_label VARCHAR(128) NOT NULL;
+ALTER TABLE sys_dict MODIFY dict_value VARCHAR(128) NOT NULL;
+
 DROP PROCEDURE IF EXISTS add_column_if_not_exists;
 
 DELIMITER $$
@@ -187,6 +234,7 @@ END$$
 DELIMITER ;
 
 CALL add_column_if_not_exists('sys_user', 'last_login_at', 'TIMESTAMP NULL');
+CALL add_column_if_not_exists('biz_file', 'storage_provider', 'VARCHAR(32) NOT NULL DEFAULT ''local'' AFTER storage_path');
 
 DROP PROCEDURE IF EXISTS add_column_if_not_exists;
 
@@ -228,5 +276,7 @@ CALL add_index_if_not_exists('biz_communication', 'idx_communication_order', '`o
 CALL add_index_if_not_exists('biz_file', 'idx_file_order', '`order_id`');
 CALL add_index_if_not_exists('sys_login_log', 'idx_login_username', '`username`');
 CALL add_index_if_not_exists('sys_login_log', 'idx_login_at', '`login_at`');
+CALL add_index_if_not_exists('sys_dict', 'idx_dict_type', '`dict_type`, `deleted`');
+CALL add_index_if_not_exists('sys_role_permission', 'idx_role_permission_role', '`role_code`');
 
 DROP PROCEDURE IF EXISTS add_index_if_not_exists;

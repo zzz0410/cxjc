@@ -62,7 +62,16 @@
         <el-table-column label="操作" fixed="right" width="300">
           <template #default="{ row }">
             <el-button text type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button text @click="downloadOrder(row)">导出</el-button>
+            <el-dropdown @command="(command: string) => downloadOrder(row, command)">
+              <el-button text>导出</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="excel">Excel</el-dropdown-item>
+                  <el-dropdown-item command="pdf">PDF</el-dropdown-item>
+                  <el-dropdown-item command="csv">CSV</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
             <el-button v-if="canWrite" text @click="openEdit(row)">编辑</el-button>
             <el-button v-if="canWrite" text @click="toggleLock(row)">{{ row.shipping_locked ? '解除锁定' : '等通知' }}</el-button>
             <el-button v-if="canWrite" text type="danger" @click="remove(row)">删除</el-button>
@@ -90,7 +99,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
-import { deleteOrder, exportOrder, listOrders, lockOrder, unlockOrder } from '@/api/order'
+import { deleteOrder, exportOrder, exportOrderExcel, exportOrderPdf, listOrders, lockOrder, unlockOrder } from '@/api/order'
 import OrderFormDialog from './OrderFormDialog.vue'
 import OrderDetailDialog from './OrderDetailDialog.vue'
 
@@ -156,7 +165,15 @@ async function remove(row: any) {
   loadOrders()
 }
 
-async function downloadOrder(row: any) {
+async function downloadOrder(row: any, type: string) {
+  if (type === 'excel') {
+    await exportOrderExcel(row.id)
+    return
+  }
+  if (type === 'pdf') {
+    await exportOrderPdf(row.id)
+    return
+  }
   await exportOrder(row.id)
 }
 

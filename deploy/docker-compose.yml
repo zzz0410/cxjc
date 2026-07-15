@@ -35,6 +35,11 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       CXJC_JWT_SECRET: ${CXJC_JWT_SECRET}
       CXJC_UPLOAD_DIR: /app/uploads
+      CXJC_STORAGE_PROVIDER: ${CXJC_STORAGE_PROVIDER:-local}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-cxjc}
       CXJC_JWT_EXPIRE_HOURS: 12
       TZ: Asia/Shanghai
     volumes:
@@ -53,6 +58,22 @@ services:
     ports:
       - "80:80"
 
+  minio:
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: cxjc-minio
+    restart: always
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      TZ: Asia/Shanghai
+    volumes:
+      - minio-data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
 volumes:
   mysql-data:
   upload-data:
+  minio-data:

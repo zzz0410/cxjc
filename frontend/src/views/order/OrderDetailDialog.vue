@@ -56,7 +56,7 @@
 
 <script setup lang="ts">
 import { computed, defineComponent, h, ref, watch } from 'vue'
-import { downloadFile, getOrderDetail } from '@/api/order'
+import { downloadFile, getOrderDetail, previewFile } from '@/api/order'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ modelValue: boolean; orderId: number | null }>()
@@ -112,11 +112,17 @@ const RecordTable = defineComponent({
         keys.map((key) => {
           if (key === 'original_name') {
             return h('el-table-column', { prop: key, label: key, minWidth: 180 }, {
-              default: ({ row }: any) => h('el-button', {
-                text: true,
-                type: 'primary',
-                onClick: () => downloadFile(row.id, row.original_name)
-              }, () => row.original_name)
+              default: ({ row }: any) => h('div', { class: 'file-actions' }, [
+                h('el-button', {
+                  text: true,
+                  type: 'primary',
+                  onClick: () => previewFile(row.id)
+                }, () => row.original_name),
+                h('el-button', {
+                  text: true,
+                  onClick: () => downloadFile(row.id, row.original_name)
+                }, () => '下载')
+              ])
             })
           }
           return h('el-table-column', { prop: key, label: key, minWidth: 130, showOverflowTooltip: true })
@@ -142,5 +148,11 @@ const RecordTable = defineComponent({
 
 .tab-action {
   margin-bottom: 10px;
+}
+
+:deep(.file-actions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 </style>

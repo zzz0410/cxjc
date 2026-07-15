@@ -27,7 +27,7 @@ public class OrderController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN','SERVICE','HUATONG','INSPECTION')")
+    @PreAuthorize("@permissionService.has('order:view')")
     public ApiResponse<PageResult<Map<String, Object>>> list(
         @RequestParam(defaultValue = "") String keyword,
         @RequestParam(defaultValue = "") String status,
@@ -39,45 +39,57 @@ public class OrderController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
+    @PreAuthorize("@permissionService.has('order:write')")
     public ApiResponse<Map<String, Object>> create(@RequestBody Map<String, Object> body) {
         return ApiResponse.ok(orderService.create(body));
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','SERVICE','HUATONG','INSPECTION')")
+    @PreAuthorize("@permissionService.has('order:view')")
     public ApiResponse<Map<String, Object>> detail(@PathVariable long id) {
         return ApiResponse.ok(orderService.detail(id));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
+    @PreAuthorize("@permissionService.has('order:write')")
     public ApiResponse<Map<String, Object>> update(@PathVariable long id, @RequestBody Map<String, Object> body) {
         return ApiResponse.ok(orderService.update(id, body));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
+    @PreAuthorize("@permissionService.has('order:write')")
     public ApiResponse<Void> delete(@PathVariable long id) {
         orderService.delete(id);
         return ApiResponse.ok(null);
     }
 
     @PostMapping("/{id}/lock")
-    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
+    @PreAuthorize("@permissionService.has('order:write')")
     public ApiResponse<Map<String, Object>> lock(@PathVariable long id) {
         return ApiResponse.ok(orderService.setShippingLocked(id, true));
     }
 
     @PostMapping("/{id}/unlock")
-    @PreAuthorize("hasAnyRole('ADMIN','SERVICE')")
+    @PreAuthorize("@permissionService.has('order:write')")
     public ApiResponse<Map<String, Object>> unlock(@PathVariable long id) {
         return ApiResponse.ok(orderService.setShippingLocked(id, false));
     }
 
     @GetMapping("/{id}/export")
-    @PreAuthorize("hasAnyRole('ADMIN','SERVICE','HUATONG','INSPECTION')")
+    @PreAuthorize("@permissionService.has('order:view')")
     public void export(@PathVariable long id, HttpServletResponse response) {
         orderService.exportOrder(id, response);
+    }
+
+    @GetMapping("/{id}/export/excel")
+    @PreAuthorize("@permissionService.has('order:view')")
+    public void exportExcel(@PathVariable long id, HttpServletResponse response) {
+        orderService.exportOrderExcel(id, response);
+    }
+
+    @GetMapping("/{id}/export/pdf")
+    @PreAuthorize("@permissionService.has('order:view')")
+    public void exportPdf(@PathVariable long id, HttpServletResponse response) {
+        orderService.exportOrderPdf(id, response);
     }
 }
