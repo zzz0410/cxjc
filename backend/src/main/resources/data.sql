@@ -24,6 +24,11 @@ SELECT
   '外观+真伪+X-RAY', 1000, 1000, '待发货', 1, '正常', '中文', 'HK-A01', 2,
   '客户要求等通知发货，检测报告完成后统一归档。', 'service', 'service'
 WHERE NOT EXISTS (SELECT 1 FROM biz_order WHERE order_no = 'CXJC20260714001');
+INSERT INTO biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by)
+SELECT o.id, 1000, 1000, '实收与订单一致。', 'HK-A01', CURRENT_TIMESTAMP, '初始演示数据补充入库流水。', 'service'
+FROM biz_order o
+WHERE o.order_no = 'CXJC20260714001'
+  AND NOT EXISTS (SELECT 1 FROM biz_inbound x WHERE x.order_id = o.id AND x.remark = '初始演示数据补充入库流水。');
 
 INSERT INTO biz_order (
   warehouse_no, order_no, customer_name, chip_model, batch_no, service_type,
@@ -35,6 +40,11 @@ SELECT
   '入库+分货+发货', 500, 480, '异常处理中', 0, '高风险', '英文', 'HK-B03', 5,
   '实收数量少 20pcs，需客户确认后再安排发货。', 'service', 'service'
 WHERE NOT EXISTS (SELECT 1 FROM biz_order WHERE order_no = 'CXJC20260714002');
+INSERT INTO biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by)
+SELECT o.id, 500, 480, '实收数量少 20pcs，需客户确认后再安排发货。', 'HK-B03', CURRENT_TIMESTAMP, '初始演示数据补充入库流水。', 'service'
+FROM biz_order o
+WHERE o.order_no = 'CXJC20260714002'
+  AND NOT EXISTS (SELECT 1 FROM biz_inbound x WHERE x.order_id = o.id AND x.remark = '初始演示数据补充入库流水。');
 
 INSERT INTO sys_role (role_code, role_name, remark, sort_order)
 SELECT 'ADMIN', '系统管理员', '系统配置、角色权限、审计日志管理', 1
@@ -90,6 +100,7 @@ INSERT IGNORE INTO sys_role_permission (role_code, permission_code) VALUES
 ('SERVICE', 'file:download'),
 ('SERVICE', 'audit:view'),
 ('HUATONG', 'order:view'),
+('HUATONG', 'file:upload'),
 ('HUATONG', 'file:download'),
 ('INSPECTION', 'order:view'),
 ('INSPECTION', 'inspection:write'),
@@ -101,12 +112,44 @@ SELECT 'order_status', '已录入', '已录入', 1, '订单状态'
 WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '已录入');
 
 INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
-SELECT 'order_status', '已入库', '已入库', 2, '订单状态'
-WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '已入库');
+SELECT 'order_status', '部分入库', '部分入库', 2, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '部分入库');
 
 INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
-SELECT 'order_status', '检测完成', '检测完成', 3, '订单状态'
+SELECT 'order_status', '已全部入库', '已全部入库', 3, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '已全部入库');
+
+INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
+SELECT 'order_status', '检测中', '检测中', 4, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '检测中');
+
+INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
+SELECT 'order_status', '检测完成', '检测完成', 5, '订单状态'
 WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '检测完成');
+
+INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
+SELECT 'order_status', '待发货', '待发货', 6, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '待发货');
+
+INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
+SELECT 'order_status', '部分发货', '部分发货', 7, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '部分发货');
+
+INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
+SELECT 'order_status', '已全部发货', '已全部发货', 8, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '已全部发货');
+
+INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
+SELECT 'order_status', '已完成', '已完成', 9, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '已完成');
+
+INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
+SELECT 'order_status', '异常处理中', '异常处理中', 10, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '异常处理中');
+
+INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
+SELECT 'order_status', '已取消', '已取消', 11, '订单状态'
+WHERE NOT EXISTS (SELECT 1 FROM sys_dict WHERE dict_type = 'order_status' AND dict_value = '已取消');
 
 INSERT INTO sys_dict (dict_type, dict_label, dict_value, sort_order, remark)
 SELECT 'risk_level', '正常', '正常', 1, '风险等级'
@@ -153,9 +196,9 @@ FROM biz_order o
 WHERE o.order_no = 'CX-20260629-018'
   AND NOT EXISTS (SELECT 1 FROM biz_inspection x WHERE x.order_id = o.id AND x.batch_no = '2241');
 INSERT INTO biz_shipping (
-  order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
+  order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
 )
-SELECT o.id, '顺丰', '顺丰', NULL, '', '', '', '', '', 0, NULL, '系统应到 7 件，首批到仓 2 件，剩余 5 件待客户补发。', 'service', '2026-07-06 14:20'
+SELECT o.id, 0, '顺丰', '顺丰', NULL, '', '', '', '', '', 0, NULL, '系统应到 7 件，首批到仓 2 件，剩余 5 件待客户补发。', 'service', '2026-07-06 14:20'
 FROM biz_order o
 WHERE o.order_no = 'CX-20260629-018'
   AND NOT EXISTS (SELECT 1 FROM biz_shipping x WHERE x.order_id = o.id AND x.shipping_method = '顺丰' AND IFNULL(x.tracking_no, '') = IFNULL(NULL, ''));
@@ -253,7 +296,7 @@ INSERT INTO biz_order (
 )
 SELECT
   'HT-260629-021', 'CX-20260629-021', '启明电子', 'K4A8G085WC', '2310', '代发',
-  3, 3, '已发货', 0, '正常',
+  3, 3, '已全部发货', 0, '正常',
   '无需报告', 'HK-B1-06', 4, '实收与订单一致。', 'service', 'service', '2026-07-05 17:45', '2026-07-05 17:45'
 WHERE NOT EXISTS (SELECT 1 FROM biz_order WHERE order_no = 'CX-20260629-021');
 INSERT INTO biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by, created_at)
@@ -269,9 +312,9 @@ FROM biz_order o
 WHERE o.order_no = 'CX-20260629-021'
   AND NOT EXISTS (SELECT 1 FROM biz_inspection x WHERE x.order_id = o.id AND x.batch_no = '2310');
 INSERT INTO biz_shipping (
-  order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
+  order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
 )
-SELECT o.id, 'UPS', 'UPS', '1Z-900-CX21', '', '', '', '', '', 260, '2026-07-05 17:45', '实收与订单一致。', 'service', '2026-07-05 17:45'
+SELECT o.id, 3, 'UPS', 'UPS', '1Z-900-CX21', '', '', '', '', '', 260, '2026-07-05 17:45', '实收与订单一致。', 'service', '2026-07-05 17:45'
 FROM biz_order o
 WHERE o.order_no = 'CX-20260629-021'
   AND NOT EXISTS (SELECT 1 FROM biz_shipping x WHERE x.order_id = o.id AND x.shipping_method = 'UPS' AND IFNULL(x.tracking_no, '') = IFNULL('1Z-900-CX21', ''));
@@ -344,7 +387,7 @@ INSERT INTO biz_order (
 )
 SELECT
   'HT-260628-009', 'CX-20260628-009', '宏芯国际', 'MT41K512M16', '2407', '代存',
-  5, 5, '已入库', 1, '锁发货 / 滞仓 / 群聊异常',
+  5, 5, '已全部入库', 1, '锁发货 / 滞仓 / 群聊异常',
   '无需报告', 'HK-C2-09', 23, '实收与订单一致。', 'service', 'service', '2026-07-04 13:10', '2026-07-04 13:10'
 WHERE NOT EXISTS (SELECT 1 FROM biz_order WHERE order_no = 'CX-20260628-009');
 INSERT INTO biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by, created_at)
@@ -360,9 +403,9 @@ FROM biz_order o
 WHERE o.order_no = 'CX-20260628-009'
   AND NOT EXISTS (SELECT 1 FROM biz_inspection x WHERE x.order_id = o.id AND x.batch_no = '2407');
 INSERT INTO biz_shipping (
-  order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
+  order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
 )
-SELECT o.id, '等通知', '等通知', NULL, '', '', '', '', '', 0, NULL, '实收与订单一致。', 'service', '2026-07-04 13:10'
+SELECT o.id, 0, '等通知', '等通知', NULL, '', '', '', '', '', 0, NULL, '实收与订单一致。', 'service', '2026-07-04 13:10'
 FROM biz_order o
 WHERE o.order_no = 'CX-20260628-009'
   AND NOT EXISTS (SELECT 1 FROM biz_shipping x WHERE x.order_id = o.id AND x.shipping_method = '等通知' AND IFNULL(x.tracking_no, '') = IFNULL(NULL, ''));
@@ -435,7 +478,7 @@ INSERT INTO biz_order (
 )
 SELECT
   'X26061367', 'CX-20260701-367', '恒晟辉', 'STM6904TWEDS6F', 'X26061367', '代检 + 顺丰寄付',
-  4000, 4000, '检测完成', 0, '群聊异常',
+  4000, 4000, '已全部发货', 0, '群聊异常',
   '中文', 'HK-SF-待发', 2, '华通反馈本地到货，后续出现顺丰二维码过不了机，需要换顺丰码。', 'service', 'service', '2026-07-08 09:25', '2026-07-08 09:25'
 WHERE NOT EXISTS (SELECT 1 FROM biz_order WHERE order_no = 'CX-20260701-367');
 INSERT INTO biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by, created_at)
@@ -451,9 +494,9 @@ FROM biz_order o
 WHERE o.order_no = 'CX-20260701-367'
   AND NOT EXISTS (SELECT 1 FROM biz_inspection x WHERE x.order_id = o.id AND x.batch_no = 'X26061367');
 INSERT INTO biz_shipping (
-  order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
+  order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
 )
-SELECT o.id, '顺丰寄付', '顺丰', '已换新顺丰运单号', '', '', '', '', '', 0, '2026-07-08 09:25', '华通反馈本地到货，后续出现顺丰二维码过不了机，需要换顺丰码。', 'service', '2026-07-08 09:25'
+SELECT o.id, 4000, '顺丰寄付', '顺丰', '已换新顺丰运单号', '', '', '', '', '', 0, '2026-07-08 09:25', '华通反馈本地到货，后续出现顺丰二维码过不了机，需要换顺丰码。', 'service', '2026-07-08 09:25'
 FROM biz_order o
 WHERE o.order_no = 'CX-20260701-367'
   AND NOT EXISTS (SELECT 1 FROM biz_shipping x WHERE x.order_id = o.id AND x.shipping_method = '顺丰寄付' AND IFNULL(x.tracking_no, '') = IFNULL('已换新顺丰运单号', ''));
@@ -556,7 +599,7 @@ INSERT INTO biz_order (
 )
 SELECT
   'X26071039', 'CX-20260710-039', '伯润万达', 'MT53E1G32D2FW-046 IT:C', 'X26071039-1', '代收 + 分货 + 顺丰寄付',
-  999, 999, '已发货', 0, '群聊异常',
+  999, 999, '已全部发货', 0, '群聊异常',
   '无需报告', 'HK-A-分货', 1, '客户要求分货，250pcs 与 759pcs 分开发，先抽 10 片后再发。', 'service', 'service', '2026-07-07 16:41', '2026-07-07 16:41'
 WHERE NOT EXISTS (SELECT 1 FROM biz_order WHERE order_no = 'CX-20260710-039');
 INSERT INTO biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by, created_at)
@@ -579,9 +622,9 @@ FROM biz_order o
 WHERE o.order_no = 'CX-20260710-039'
   AND NOT EXISTS (SELECT 1 FROM biz_inspection x WHERE x.order_id = o.id AND x.batch_no = 'X26071039-2');
 INSERT INTO biz_shipping (
-  order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
+  order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
 )
-SELECT o.id, '顺丰寄付', '顺丰', 'SF0210424898109 / SF0210424870616', '', '', '', '', '', 0, '2026-07-07 16:41', '客户要求分货，250pcs 与 759pcs 分开发，先抽 10 片后再发。', 'service', '2026-07-07 16:41'
+SELECT o.id, 999, '顺丰寄付', '顺丰', 'SF0210424898109 / SF0210424870616', '', '', '', '', '', 0, '2026-07-07 16:41', '客户要求分货，250pcs 与 759pcs 分开发，先抽 10 片后再发。', 'service', '2026-07-07 16:41'
 FROM biz_order o
 WHERE o.order_no = 'CX-20260710-039'
   AND NOT EXISTS (SELECT 1 FROM biz_shipping x WHERE x.order_id = o.id AND x.shipping_method = '顺丰寄付' AND IFNULL(x.tracking_no, '') = IFNULL('SF0210424898109 / SF0210424870616', ''));
@@ -690,9 +733,9 @@ FROM biz_order o
 WHERE o.order_no = 'CX-20260710-044'
   AND NOT EXISTS (SELECT 1 FROM biz_inspection x WHERE x.order_id = o.id AND x.batch_no = 'X26071044');
 INSERT INTO biz_shipping (
-  order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
+  order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
 )
-SELECT o.id, '等通知', '等通知', NULL, '', '', '', '', '', 0, NULL, '实收到货，客户要求香港外观、X-RAY、开盖、英文报告。', 'service', '2026-07-07 18:34'
+SELECT o.id, 0, '等通知', '等通知', NULL, '', '', '', '', '', 0, NULL, '实收到货，客户要求香港外观、X-RAY、开盖、英文报告。', 'service', '2026-07-07 18:34'
 FROM biz_order o
 WHERE o.order_no = 'CX-20260710-044'
   AND NOT EXISTS (SELECT 1 FROM biz_shipping x WHERE x.order_id = o.id AND x.shipping_method = '等通知' AND IFNULL(x.tracking_no, '') = IFNULL(NULL, ''));
@@ -770,7 +813,7 @@ INSERT INTO biz_order (
 )
 SELECT
   'X26071048', 'CX-20260710-048', '美创讯科', 'NT5AD512M16C4-HR', 'X26071048', '代收 + 包装处理',
-  10000, 10000, '已入库', 1, '锁发货',
+  10000, 10000, '已全部入库', 1, '锁发货',
   '中文', 'HK-包装处理', 1, '客户要求换袋抽真空，原袋随货。', 'service', 'service', '2026-07-07 18:24', '2026-07-07 18:24'
 WHERE NOT EXISTS (SELECT 1 FROM biz_order WHERE order_no = 'CX-20260710-048');
 INSERT INTO biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by, created_at)
@@ -786,9 +829,9 @@ FROM biz_order o
 WHERE o.order_no = 'CX-20260710-048'
   AND NOT EXISTS (SELECT 1 FROM biz_inspection x WHERE x.order_id = o.id AND x.batch_no = 'X26071048');
 INSERT INTO biz_shipping (
-  order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
+  order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
 )
-SELECT o.id, '等通知', '等通知', NULL, '', '', '', '', '', 0, NULL, '客户要求换袋抽真空，原袋随货。', 'service', '2026-07-07 18:24'
+SELECT o.id, 0, '等通知', '等通知', NULL, '', '', '', '', '', 0, NULL, '客户要求换袋抽真空，原袋随货。', 'service', '2026-07-07 18:24'
 FROM biz_order o
 WHERE o.order_no = 'CX-20260710-048'
   AND NOT EXISTS (SELECT 1 FROM biz_shipping x WHERE x.order_id = o.id AND x.shipping_method = '等通知' AND IFNULL(x.tracking_no, '') = IFNULL(NULL, ''));
@@ -851,7 +894,7 @@ INSERT INTO biz_order (
 )
 SELECT
   'X26071005', 'CX-20260710-005', '标签资料包客户', '标签 / INV / BPL / COC', 'X26071005', '代发 + 单据资料包',
-  1, 1, '已入库', 1, '锁发货 / 检测异常 / 群聊异常',
+  1, 1, '已全部入库', 1, '锁发货 / 检测异常 / 群聊异常',
   '无需报告', 'HK-文件待核', 0, '客户要求麻烦今天帮忙发，需要贴标签，小标签贴在内盘，大标签贴在外箱；若型号或 date 信息不同请及时告知修改。', 'service', 'service', '2026-07-08 16:00', '2026-07-08 16:00'
 WHERE NOT EXISTS (SELECT 1 FROM biz_order WHERE order_no = 'CX-20260710-005');
 INSERT INTO biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by, created_at)
@@ -867,9 +910,9 @@ FROM biz_order o
 WHERE o.order_no = 'CX-20260710-005'
   AND NOT EXISTS (SELECT 1 FROM biz_inspection x WHERE x.order_id = o.id AND x.batch_no = 'X26071005');
 INSERT INTO biz_shipping (
-  order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
+  order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by, created_at
 )
-SELECT o.id, '按文件安排', '待确认', NULL, '', '', '', '', '', 0, NULL, '客户要求麻烦今天帮忙发，需要贴标签，小标签贴在内盘，大标签贴在外箱；若型号或 date 信息不同请及时告知修改。', 'service', '2026-07-08 16:00'
+SELECT o.id, 0, '按文件安排', '待确认', NULL, '', '', '', '', '', 0, NULL, '客户要求麻烦今天帮忙发，需要贴标签，小标签贴在内盘，大标签贴在外箱；若型号或 date 信息不同请及时告知修改。', 'service', '2026-07-08 16:00'
 FROM biz_order o
 WHERE o.order_no = 'CX-20260710-005'
   AND NOT EXISTS (SELECT 1 FROM biz_shipping x WHERE x.order_id = o.id AND x.shipping_method = '按文件安排' AND IFNULL(x.tracking_no, '') = IFNULL(NULL, ''));
@@ -983,5 +1026,19 @@ SELECT o.id, '导入页面原型数据', '从 prototype.html 导入订单 X26071
 FROM biz_order o
 WHERE o.order_no = 'CX-20260710-005'
   AND NOT EXISTS (SELECT 1 FROM biz_operation_log x WHERE x.order_id = o.id AND x.action = '导入页面原型数据');
--- END PROTOTYPE_HTML_SEED_DATA
 
+UPDATE biz_order o
+LEFT JOIN (
+  SELECT order_id, COALESCE(SUM(received_quantity), 0) AS total_inbound
+  FROM biz_inbound
+  GROUP BY order_id
+) i ON i.order_id = o.id
+LEFT JOIN (
+  SELECT order_id, COALESCE(SUM(shipping_quantity), 0) AS total_shipped
+  FROM biz_shipping
+  GROUP BY order_id
+) s ON s.order_id = o.id
+SET
+  o.received_quantity = COALESCE(i.total_inbound, o.received_quantity),
+  o.shipped_quantity = COALESCE(s.total_shipped, 0);
+-- END PROTOTYPE_HTML_SEED_DATA

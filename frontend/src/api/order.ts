@@ -18,7 +18,6 @@ export interface OrderForm {
   batchNo?: string
   serviceType?: string
   expectedQuantity?: number
-  receivedQuantity?: number
   status?: string
   shippingLocked?: boolean
   riskLevel?: string
@@ -86,6 +85,14 @@ export function addCommunication(id: number, data: Record<string, unknown>) {
 
 export function addFileMeta(id: number, data: Record<string, unknown>) {
   return request.post(`/orders/${id}/files`, data)
+}
+
+export function updateChildRecord(type: string, id: number, data: Record<string, unknown>) {
+  return request.put(`/${type}/${id}`, data)
+}
+
+export function deleteChildRecord(type: string, id: number) {
+  return request.delete(`/${type}/${id}`)
 }
 
 export async function exportOrder(id: number) {

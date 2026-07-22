@@ -38,7 +38,7 @@ public class FileController {
     }
 
     @PostMapping("/upload")
-    @PreAuthorize("@permissionService.has('file:upload')")
+    @PreAuthorize("@permissionService.has('file:upload') or hasRole('HUATONG')")
     public ApiResponse<Map<String, Object>> upload(
         @RequestParam long orderId,
         @RequestParam(defaultValue = "单据") String bizType,
@@ -80,6 +80,32 @@ public class FileController {
             originalName,
             CurrentUserHolder.username()
         );
+        if ("照片".equals(bizType)) {
+            jdbcTemplate.update(
+                """
+                update biz_instruction
+                set status = '已上传照片'
+                where order_id = ?
+                  and (
+                    instruction_type = '拍照要求'
+                    or instruction_type = 'PHOTO_REQUEST'
+                    or content like '%拍照%'
+                    or content like '%照片%'
+                    or acceptance_criteria like '%拍照%'
+                    or acceptance_criteria like '%照片%'
+                  )
+                  and status <> '已上传照片'
+                """,
+                orderId
+            );
+            jdbcTemplate.update(
+                "insert into biz_operation_log (order_id, action, content, operator) values (?, ?, ?, ?)",
+                orderId,
+                "上传拍照照片",
+                fileType + "：" + originalName,
+                CurrentUserHolder.username()
+            );
+        }
         return ApiResponse.ok(jdbcTemplate.queryForMap("select * from biz_file where id = ?", id));
     }
 

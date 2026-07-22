@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS biz_order (
   service_type VARCHAR(64),
   expected_quantity INT NOT NULL DEFAULT 0,
   received_quantity INT NOT NULL DEFAULT 0,
+  shipped_quantity INT NOT NULL DEFAULT 0,
   status VARCHAR(32) NOT NULL DEFAULT '已录入',
   shipping_locked TINYINT NOT NULL DEFAULT 0,
   risk_level VARCHAR(32) NOT NULL DEFAULT '正常',
@@ -67,6 +68,7 @@ CREATE TABLE IF NOT EXISTS biz_inspection (
 CREATE TABLE IF NOT EXISTS biz_shipping (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   order_id BIGINT NOT NULL,
+  shipping_quantity INT NOT NULL DEFAULT 0,
   shipping_method VARCHAR(64),
   carrier VARCHAR(64),
   tracking_no VARCHAR(128),
@@ -235,6 +237,8 @@ DELIMITER ;
 
 CALL add_column_if_not_exists('sys_user', 'last_login_at', 'TIMESTAMP NULL');
 CALL add_column_if_not_exists('biz_file', 'storage_provider', 'VARCHAR(32) NOT NULL DEFAULT ''local'' AFTER storage_path');
+CALL add_column_if_not_exists('biz_order', 'shipped_quantity', 'INT NOT NULL DEFAULT 0 AFTER received_quantity');
+CALL add_column_if_not_exists('biz_shipping', 'shipping_quantity', 'INT NOT NULL DEFAULT 0 AFTER order_id');
 
 DROP PROCEDURE IF EXISTS add_column_if_not_exists;
 
@@ -269,6 +273,7 @@ CALL add_index_if_not_exists('biz_order', 'idx_order_keyword', '`warehouse_no`, 
 CALL add_index_if_not_exists('biz_inbound', 'idx_inbound_order', '`order_id`');
 CALL add_index_if_not_exists('biz_inspection', 'idx_inspection_order', '`order_id`');
 CALL add_index_if_not_exists('biz_shipping', 'idx_shipping_order', '`order_id`');
+CALL add_index_if_not_exists('biz_shipping', 'idx_shipping_tracking_no', '`tracking_no`');
 CALL add_index_if_not_exists('biz_fee', 'idx_fee_order', '`order_id`');
 CALL add_index_if_not_exists('biz_instruction', 'idx_instruction_order', '`order_id`');
 CALL add_index_if_not_exists('biz_exception_task', 'idx_exception_order', '`order_id`');

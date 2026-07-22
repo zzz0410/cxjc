@@ -76,7 +76,7 @@ public class OrderService {
             ps.setString(5, text(body, "batchNo"));
             ps.setString(6, text(body, "serviceType"));
             ps.setInt(7, number(body, "expectedQuantity"));
-            ps.setInt(8, number(body, "receivedQuantity"));
+            ps.setInt(8, 0);
             ps.setString(9, defaultText(body, "status", "已录入"));
             ps.setInt(10, bool(body, "shippingLocked") ? 1 : 0);
             ps.setString(11, defaultText(body, "riskLevel", "正常"));
@@ -99,7 +99,7 @@ public class OrderService {
         jdbcTemplate.update("""
             update biz_order set
               warehouse_no = ?, order_no = ?, customer_name = ?, chip_model = ?, batch_no = ?,
-              service_type = ?, expected_quantity = ?, received_quantity = ?, status = ?,
+              service_type = ?, expected_quantity = ?, status = ?,
               shipping_locked = ?, risk_level = ?, report_language = ?, warehouse_slot = ?,
               storage_days = ?, remark = ?, updated_by = ?, updated_at = ?
             where id = ? and deleted = 0
@@ -111,7 +111,6 @@ public class OrderService {
             text(body, "batchNo"),
             text(body, "serviceType"),
             number(body, "expectedQuantity"),
-            number(body, "receivedQuantity"),
             defaultText(body, "status", "已录入"),
             bool(body, "shippingLocked") ? 1 : 0,
             defaultText(body, "riskLevel", "正常"),
@@ -139,6 +138,7 @@ public class OrderService {
         data.put("communications", children("biz_communication", id));
         data.put("files", children("biz_file", id));
         data.put("logs", children("biz_operation_log", id));
+        data.put("summary", quantitySummary(id));
         return data;
     }
 
@@ -157,29 +157,36 @@ public class OrderService {
 
     @Transactional
     public Map<String, Object> saveInbound(long orderId, Map<String, Object> body) {
+        int inboundQuantity = number(body, "receivedQuantity");
+        if (inboundQuantity <= 0) {
+            throw new IllegalArgumentException("本次入库数量必须大于 0");
+        }
         long id = insert("""
             insert into biz_inbound (order_id, expected_quantity, received_quantity, difference_note, warehouse_slot, inbound_time, remark, created_by)
             values (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             orderId,
             number(body, "expectedQuantity"),
-            number(body, "receivedQuantity"),
+            inboundQuantity,
             text(body, "differenceNote"),
             text(body, "warehouseSlot"),
             Timestamp.valueOf(LocalDateTime.now()),
             text(body, "remark"),
             operator(body)
         );
+        int totalInbound = totalInboundQuantity(orderId);
+        int expectedQuantity = orderExpectedQuantity(orderId);
+        String status = expectedQuantity > 0 && totalInbound < expectedQuantity ? "部分入库" : "已全部入库";
         jdbcTemplate.update("""
             update biz_order set received_quantity = ?, warehouse_slot = ?, status = ?, updated_at = ? where id = ?
             """,
-            number(body, "receivedQuantity"),
+            totalInbound,
             text(body, "warehouseSlot"),
-            "已入库",
+            status,
             Timestamp.valueOf(LocalDateTime.now()),
             orderId
         );
-        log(orderId, "入库登记", text(body, "differenceNote"), operator(body));
+        log(orderId, "入库登记", "本次入库 " + inboundQuantity + "，累计入库 " + totalInbound, operator(body));
         return row("biz_inbound", id);
     }
 
@@ -208,11 +215,25 @@ public class OrderService {
 
     @Transactional
     public Map<String, Object> addShipping(long orderId, Map<String, Object> body) {
+        int shippingQuantity = number(body, "shippingQuantity");
+        if (shippingQuantity <= 0) {
+            shippingQuantity = number(body, "quantity");
+        }
+        if (shippingQuantity <= 0) {
+            throw new IllegalArgumentException("本次发货数量必须大于 0");
+        }
+        int totalInbound = totalInboundQuantity(orderId);
+        int totalShippedBefore = totalShippedQuantity(orderId);
+        int availableQuantity = totalInbound - totalShippedBefore;
+        if (shippingQuantity > availableQuantity) {
+            throw new IllegalArgumentException("本次发货数量不能超过剩余可发数量，当前剩余可发 " + availableQuantity);
+        }
         long id = insert("""
-            insert into biz_shipping (order_id, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            insert into biz_shipping (order_id, shipping_quantity, shipping_method, carrier, tracking_no, courier_account, receiver_company, receiver_name, receiver_phone, receiver_address, freight_amount, shipping_time, remark, created_by)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             orderId,
+            shippingQuantity,
             text(body, "shippingMethod"),
             text(body, "carrier"),
             text(body, "trackingNo"),
@@ -226,8 +247,16 @@ public class OrderService {
             text(body, "remark"),
             operator(body)
         );
-        jdbcTemplate.update("update biz_order set status = ?, shipping_locked = 0, updated_at = ? where id = ?", "已发货", Timestamp.valueOf(LocalDateTime.now()), orderId);
-        log(orderId, "发货登记", text(body, "trackingNo"), operator(body));
+        int totalShipped = totalShippedBefore + shippingQuantity;
+        String status = totalShipped < totalInbound ? "部分发货" : "已全部发货";
+        jdbcTemplate.update(
+            "update biz_order set status = ?, shipped_quantity = ?, shipping_locked = 0, updated_at = ? where id = ?",
+            status,
+            totalShipped,
+            Timestamp.valueOf(LocalDateTime.now()),
+            orderId
+        );
+        log(orderId, "发货登记", "本次发货 " + shippingQuantity + "，累计发货 " + totalShipped + "，运单号：" + text(body, "trackingNo"), operator(body));
         return row("biz_shipping", id);
     }
 
@@ -316,9 +345,46 @@ public class OrderService {
         return row("biz_file", id);
     }
 
-    public Map<String, Object> updateChildStatus(String table, long id, Map<String, Object> body) {
-        jdbcTemplate.update("update " + table + " set status = ? where id = ?", defaultText(body, "status", "已处理"), id);
+    @Transactional
+    public Map<String, Object> updateChild(String table, long id, Map<String, Object> body) {
+        List<String> columns = editableColumns(table);
+        if (columns.isEmpty()) {
+            throw new IllegalArgumentException("不支持编辑该记录");
+        }
+        Map<String, Object> before = row(table, id);
+        StringJoiner sets = new StringJoiner(", ");
+        List<Object> args = new ArrayList<>();
+        for (String column : columns) {
+            if (body.containsKey(column)) {
+                sets.add(column + " = ?");
+                args.add(body.get(column));
+            }
+        }
+        if (sets.length() == 0) {
+            return before;
+        }
+        args.add(id);
+        jdbcTemplate.update("update " + table + " set " + sets + " where id = ?", args.toArray());
+        if ("biz_exception_task".equals(table) && "已关闭".equals(String.valueOf(body.get("status")))) {
+            jdbcTemplate.update("update biz_exception_task set closed_at = ? where id = ?", Timestamp.valueOf(LocalDateTime.now()), id);
+        }
+        long orderId = ((Number) before.get("order_id")).longValue();
+        afterChildChanged(table, orderId);
+        log(orderId, "编辑" + childName(table), "记录ID：" + id, CurrentUserHolder.username());
         return row(table, id);
+    }
+
+    @Transactional
+    public void deleteChild(String table, long id) {
+        Map<String, Object> before = row(table, id);
+        long orderId = ((Number) before.get("order_id")).longValue();
+        if ("biz_file".equals(table)) {
+            jdbcTemplate.update("update biz_file set deleted = 1 where id = ?", id);
+        } else {
+            jdbcTemplate.update("delete from " + table + " where id = ?", id);
+        }
+        afterChildChanged(table, orderId);
+        log(orderId, "删除" + childName(table), "记录ID：" + id, CurrentUserHolder.username());
     }
 
     public void exportOrder(long id, HttpServletResponse response) {
@@ -398,15 +464,115 @@ public class OrderService {
     }
 
     public List<Map<String, Object>> children(String table, long orderId) {
+        if ("biz_file".equals(table)) {
+            return jdbcTemplate.queryForList("select * from biz_file where order_id = ? and deleted = 0 order by id desc", orderId);
+        }
         return jdbcTemplate.queryForList("select * from " + table + " where order_id = ? order by id desc", orderId);
+    }
+
+    private List<String> editableColumns(String table) {
+        return switch (table) {
+            case "biz_inbound" -> List.of("expected_quantity", "received_quantity", "difference_note", "warehouse_slot", "remark");
+            case "biz_inspection" -> List.of("batch_no", "inspection_items", "sample_quantity", "appearance_result", "authenticity_result", "xray_result", "decap_result", "report_language", "conclusion");
+            case "biz_shipping" -> List.of("shipping_quantity", "shipping_method", "carrier", "tracking_no", "courier_account", "receiver_company", "receiver_name", "receiver_phone", "receiver_address", "freight_amount", "remark");
+            case "biz_fee" -> List.of("fee_type", "amount", "currency", "confirmed", "remark");
+            case "biz_instruction" -> List.of("instruction_type", "executor_role", "content", "acceptance_criteria", "status");
+            case "biz_exception_task" -> List.of("exception_type", "level", "description", "status", "owner", "solution");
+            case "biz_communication" -> List.of("source_role", "content");
+            case "biz_file" -> List.of("biz_type", "file_type", "original_name");
+            default -> List.of();
+        };
+    }
+
+    private String childName(String table) {
+        return switch (table) {
+            case "biz_inbound" -> "入库记录";
+            case "biz_inspection" -> "检测记录";
+            case "biz_shipping" -> "发货记录";
+            case "biz_fee" -> "费用记录";
+            case "biz_instruction" -> "客户指令";
+            case "biz_exception_task" -> "异常记录";
+            case "biz_communication" -> "沟通记录";
+            case "biz_file" -> "文件档案";
+            default -> "业务记录";
+        };
+    }
+
+    private void afterChildChanged(String table, long orderId) {
+        if ("biz_inbound".equals(table)) {
+            int totalInbound = totalInboundQuantity(orderId);
+            int expectedQuantity = orderExpectedQuantity(orderId);
+            String status = expectedQuantity > 0 && totalInbound < expectedQuantity ? "部分入库" : "已全部入库";
+            jdbcTemplate.update(
+                "update biz_order set received_quantity = ?, status = ?, updated_at = ? where id = ?",
+                totalInbound,
+                status,
+                Timestamp.valueOf(LocalDateTime.now()),
+                orderId
+            );
+        }
+        if ("biz_shipping".equals(table)) {
+            int totalInbound = totalInboundQuantity(orderId);
+            int totalShipped = totalShippedQuantity(orderId);
+            String status = totalShipped <= 0 ? "已全部入库" : (totalShipped < totalInbound ? "部分发货" : "已全部发货");
+            jdbcTemplate.update(
+                "update biz_order set shipped_quantity = ?, status = ?, updated_at = ? where id = ?",
+                totalShipped,
+                status,
+                Timestamp.valueOf(LocalDateTime.now()),
+                orderId
+            );
+        }
+    }
+
+    private Map<String, Object> quantitySummary(long orderId) {
+        int expectedQuantity = orderExpectedQuantity(orderId);
+        int totalInbound = totalInboundQuantity(orderId);
+        int totalShipped = totalShippedQuantity(orderId);
+        int availableToShip = Math.max(totalInbound - totalShipped, 0);
+        int unreceivedQuantity = Math.max(expectedQuantity - totalInbound, 0);
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("expectedQuantity", expectedQuantity);
+        summary.put("totalInboundQuantity", totalInbound);
+        summary.put("totalShippedQuantity", totalShipped);
+        summary.put("availableToShipQuantity", availableToShip);
+        summary.put("unreceivedQuantity", unreceivedQuantity);
+        summary.put("inboundCompleted", expectedQuantity > 0 && totalInbound >= expectedQuantity);
+        summary.put("shippingCompleted", totalInbound > 0 && totalShipped >= totalInbound);
+        return summary;
+    }
+
+    private int orderExpectedQuantity(long orderId) {
+        return intQuery("select expected_quantity from biz_order where id = ?", orderId);
+    }
+
+    private int totalInboundQuantity(long orderId) {
+        return intQuery("select coalesce(sum(received_quantity), 0) from biz_inbound where order_id = ?", orderId);
+    }
+
+    private int totalShippedQuantity(long orderId) {
+        return intQuery("select coalesce(sum(shipping_quantity), 0) from biz_shipping where order_id = ?", orderId);
+    }
+
+    private int intQuery(String sql, Object... args) {
+        Number value = jdbcTemplate.queryForObject(sql, Number.class, args);
+        return value == null ? 0 : value.intValue();
     }
 
     private String buildWhere(String keyword, String status, String riskLevel, List<Object> params) {
         StringJoiner where = new StringJoiner(" and ");
         where.add("deleted = 0");
         if (keyword != null && !keyword.isBlank()) {
-            where.add("(warehouse_no like ? or order_no like ? or customer_name like ? or chip_model like ?)");
+            where.add("""
+                (warehouse_no like ? or order_no like ? or customer_name like ? or chip_model like ?
+                  or exists (
+                    select 1 from biz_shipping s
+                    where s.order_id = biz_order.id
+                      and s.tracking_no like ?
+                  ))
+                """);
             String like = "%" + keyword.trim() + "%";
+            params.add(like);
             params.add(like);
             params.add(like);
             params.add(like);
@@ -471,7 +637,7 @@ public class OrderService {
             return;
         }
         List<String> headers = new ArrayList<>(rows.get(0).keySet());
-        csv.append(String.join(",", headers.stream().map(this::escapeCsv).toList())).append("\n");
+        csv.append(String.join(",", headers.stream().map(header -> escapeCsv(columnLabel(header))).toList())).append("\n");
         for (Map<String, Object> row : rows) {
             List<String> values = headers.stream().map(header -> escapeCsv(row.get(header))).toList();
             csv.append(String.join(",", values)).append("\n");
@@ -487,7 +653,7 @@ public class OrderService {
         List<String> headers = new ArrayList<>(rows.get(0).keySet());
         Row headerRow = sheet.createRow(0);
         for (int i = 0; i < headers.size(); i++) {
-            headerRow.createCell(i).setCellValue(headers.get(i));
+            headerRow.createCell(i).setCellValue(columnLabel(headers.get(i)));
         }
         for (int r = 0; r < rows.size(); r++) {
             Row row = sheet.createRow(r + 1);
@@ -514,7 +680,7 @@ public class OrderService {
         PdfPTable table = new PdfPTable(headers.size());
         table.setWidthPercentage(100);
         for (String header : headers) {
-            table.addCell(pdfCell(header, font));
+            table.addCell(pdfCell(columnLabel(header), font));
         }
         for (Map<String, Object> row : rows) {
             for (String header : headers) {
@@ -538,6 +704,80 @@ public class OrderService {
 
     private String safeSheetName(String name) {
         return name.replaceAll("[\\\\/?*\\[\\]:]", "_");
+    }
+
+    private String columnLabel(String column) {
+        return switch (column) {
+            case "id" -> "ID";
+            case "order_id" -> "订单ID";
+            case "warehouse_no" -> "入仓号";
+            case "order_no" -> "订单编号";
+            case "customer_name" -> "客户名称";
+            case "chip_model" -> "芯片型号";
+            case "batch_no" -> "批次";
+            case "service_type" -> "服务类型";
+            case "expected_quantity" -> "订单数量";
+            case "received_quantity" -> "实收数量";
+            case "shipped_quantity" -> "已发数量";
+            case "shipping_quantity" -> "本次发货数量";
+            case "status" -> "状态";
+            case "shipping_locked" -> "等通知发货";
+            case "risk_level" -> "风险等级";
+            case "report_language" -> "报告语言";
+            case "warehouse_slot" -> "库位";
+            case "storage_days" -> "库龄";
+            case "remark" -> "备注";
+            case "created_by" -> "创建人";
+            case "updated_by" -> "更新人";
+            case "created_at" -> "创建时间";
+            case "updated_at" -> "更新时间";
+            case "difference_note" -> "差异说明";
+            case "inbound_time" -> "入库时间";
+            case "inspection_items" -> "检测项目";
+            case "sample_quantity" -> "抽检数量";
+            case "appearance_result" -> "外观判定";
+            case "authenticity_result" -> "真伪判定";
+            case "xray_result" -> "X-RAY结果";
+            case "decap_result" -> "开盖结果";
+            case "conclusion" -> "结论";
+            case "shipping_method" -> "发货方式";
+            case "carrier" -> "物流渠道";
+            case "tracking_no" -> "运单号";
+            case "courier_account" -> "快递账号";
+            case "receiver_company" -> "收件公司";
+            case "receiver_name" -> "收件人";
+            case "receiver_phone" -> "收件电话";
+            case "receiver_address" -> "收件地址";
+            case "freight_amount" -> "运费金额";
+            case "shipping_time" -> "发货时间";
+            case "fee_type" -> "费用类型";
+            case "amount" -> "金额";
+            case "currency" -> "币种";
+            case "confirmed" -> "是否确认";
+            case "instruction_type" -> "指令类型";
+            case "executor_role" -> "执行方";
+            case "content" -> "内容";
+            case "acceptance_criteria" -> "验收标准";
+            case "exception_type" -> "异常类型";
+            case "level" -> "等级";
+            case "description" -> "描述";
+            case "owner" -> "负责人";
+            case "solution" -> "处理方案";
+            case "closed_at" -> "关闭时间";
+            case "source_role" -> "来源角色";
+            case "biz_type" -> "业务类型";
+            case "file_type" -> "文件类型";
+            case "original_name" -> "文件名";
+            case "storage_path" -> "存储路径";
+            case "storage_provider" -> "存储方式";
+            case "file_size" -> "文件大小";
+            case "content_type" -> "文件MIME类型";
+            case "uploaded_by" -> "上传人";
+            case "uploaded_at" -> "上传时间";
+            case "action" -> "操作";
+            case "operator" -> "操作人";
+            default -> column;
+        };
     }
 
     private String escapeCsv(Object value) {

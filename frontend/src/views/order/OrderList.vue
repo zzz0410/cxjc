@@ -11,7 +11,7 @@
     <div class="panel">
       <div class="toolbar">
         <div class="filter-row">
-          <el-input v-model="query.keyword" clearable placeholder="搜索入仓号、订单编号、客户、型号" style="width: 320px" @keyup.enter="loadOrders" />
+          <el-input v-model="query.keyword" clearable placeholder="搜索入仓号、订单编号、客户、型号、运单号" style="width: 380px" @keyup.enter="loadOrders" />
           <el-select v-model="query.status" clearable placeholder="订单状态" style="width: 150px">
             <el-option v-for="item in statusOptions" :key="item" :label="item" :value="item" />
           </el-select>
@@ -39,10 +39,13 @@
         <el-table-column prop="chip_model" label="芯片型号" min-width="150" />
         <el-table-column prop="batch_no" label="批次" min-width="110" />
         <el-table-column prop="service_type" label="服务类型" min-width="150" />
-        <el-table-column label="数量" width="120">
-          <template #default="{ row }">{{ row.received_quantity }} / {{ row.expected_quantity }}</template>
+        <el-table-column label="入库" width="120">
+          <template #default="{ row }">{{ row.received_quantity || 0 }} / {{ row.expected_quantity || 0 }}</template>
         </el-table-column>
-        <el-table-column prop="status" label="状态" width="110">
+        <el-table-column label="发货" width="120">
+          <template #default="{ row }">{{ row.shipped_quantity || 0 }} / {{ row.received_quantity || 0 }}</template>
+        </el-table-column>
+        <el-table-column prop="status" label="状态" width="120">
           <template #default="{ row }"><el-tag>{{ row.status }}</el-tag></template>
         </el-table-column>
         <el-table-column prop="risk_level" label="风险" width="100">
@@ -103,7 +106,7 @@ import { deleteOrder, exportOrder, exportOrderExcel, exportOrderPdf, listOrders,
 import OrderFormDialog from './OrderFormDialog.vue'
 import OrderDetailDialog from './OrderDetailDialog.vue'
 
-const statusOptions = ['已录入', '已入库', '检测中', '检测完成', '待发货', '已发货', '已完结', '异常处理中', '已取消']
+const statusOptions = ['已录入', '部分入库', '已全部入库', '检测中', '检测完成', '待发货', '部分发货', '已全部发货', '已完成', '异常处理中', '已取消']
 const loading = ref(false)
 const orders = ref<any[]>([])
 const total = ref(0)

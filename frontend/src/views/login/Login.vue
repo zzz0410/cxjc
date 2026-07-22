@@ -13,7 +13,6 @@
           登录
         </el-button>
       </el-form>
-      <div class="hint">测试账号：service / 123456</div>
     </div>
   </div>
 </template>
@@ -71,9 +70,4 @@ h1 {
   width: 100%;
 }
 
-.hint {
-  margin-top: 14px;
-  color: #667085;
-  font-size: 13px;
-}
 </style>
